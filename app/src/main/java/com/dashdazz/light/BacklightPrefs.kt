@@ -76,6 +76,8 @@ data class BacklightConfig(
     val rhythmColor1: Int = 0xFF00D4FF.toInt(),
     val rhythmColor2: Int = 0xFFFF2D55.toInt(),
     val rhythmMultiColor: Boolean = true,
+    val rhythmAllApps: Boolean = true,
+    val rhythmPackages: Set<String> = setOf("com.google.android.youtube", "com.spotify.music", "com.netflix.mediaclient", "org.videolan.vlc"),
 
     // Power & Schedule
     val dndEnabled: Boolean = false,
@@ -126,6 +128,8 @@ object BacklightPrefs {
             rhythmColor1 = sp.getInt("rhythm_c1", 0xFF00D4FF.toInt()),
             rhythmColor2 = sp.getInt("rhythm_c2", 0xFFFF2D55.toInt()),
             rhythmMultiColor = sp.getBoolean("rhythm_multi", true),
+            rhythmAllApps = sp.getBoolean("rhythm_all_apps", true),
+            rhythmPackages = sp.getStringSet("rhythm_pkgs", setOf("com.google.android.youtube", "com.spotify.music", "com.netflix.mediaclient", "org.videolan.vlc"))?.toSet() ?: emptySet(),
 
             dndEnabled = sp.getBoolean("dnd_on", false),
             dndStartHour = sp.getInt("dnd_start", 23),
@@ -168,6 +172,8 @@ object BacklightPrefs {
             .putInt("rhythm_c1", cfg.rhythmColor1)
             .putInt("rhythm_c2", cfg.rhythmColor2)
             .putBoolean("rhythm_multi", cfg.rhythmMultiColor)
+            .putBoolean("rhythm_all_apps", cfg.rhythmAllApps)
+            .putStringSet("rhythm_pkgs", cfg.rhythmPackages)
             .putBoolean("dnd_on", cfg.dndEnabled)
             .putInt("dnd_start", cfg.dndStartHour)
             .putInt("dnd_end", cfg.dndEndHour)

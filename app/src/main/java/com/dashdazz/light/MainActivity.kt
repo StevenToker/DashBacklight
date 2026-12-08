@@ -197,18 +197,21 @@ private fun LiquidBacklightApp(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = when (tab) {
-                        0 -> "Backlight"
-                        1 -> "Triggers"
-                        2 -> "Rhythm"
-                        3 -> "Presets"
-                        else -> "Settings"
-                    },
-                    fontSize = 30.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = textPrimary
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    DashRgbLogo()
+                    Text(
+                        text = when (tab) {
+                            0 -> "Backlight"
+                            1 -> "Triggers"
+                            2 -> "Rhythm"
+                            3 -> "Presets"
+                            else -> "Settings"
+                        },
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = textPrimary
+                    )
+                }
                 IconButton(onClick = { onUpdate(cfg.copy(darkGlass = !cfg.darkGlass)) }) {
                     Icon(
                         if (dark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
@@ -228,7 +231,7 @@ private fun LiquidBacklightApp(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column {
-                                Text("POCO X8 PRO · AW21024", fontSize = 11.sp, color = textSecondary, fontWeight = FontWeight.SemiBold)
+                                Text("POCO X8 PRO MAX · AW21024", fontSize = 11.sp, color = textSecondary, fontWeight = FontWeight.SemiBold)
                                 Text(
                                     if (cfg.mode == EffectMode.GRADIENT) "Dual-Color Gradient" else cfg.mode.label,
                                     fontSize = 20.sp, fontWeight = FontWeight.Bold, color = textPrimary
@@ -562,6 +565,74 @@ private fun LiquidBacklightApp(
                     }
                 }
 
+                    // Synced Video & Music Apps Card
+                    val installedApps = remember {
+                        val pm = ctx.packageManager
+                        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                        val priority = listOf(
+                            "com.google.android.youtube", "app.revanced.android.youtube",
+                            "com.google.android.apps.youtube.music", "com.spotify.music",
+                            "com.netflix.mediaclient", "com.amazon.avod.thirdpartyclient",
+                            "in.startv.hotstar", "org.videolan.vlc", "com.mxtech.videoplayer.ad",
+                            "com.instagram.android", "com.zhiliaoapp.musically"
+                        )
+                        pm.queryIntentActivities(intent, 0)
+                            .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
+                            .distinctBy { it.first }
+                            .filter { it.first != ctx.packageName }
+                            .sortedWith(compareBy({ val idx = priority.indexOf(it.first); if (idx == -1) 999 else idx }, { it.second }))
+                    }
+                    var showAllApps by remember { mutableStateOf(false) }
+
+                    GlassCard(dark) {
+                        Text("Synced Video & Music Apps", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = textPrimary)
+                        ToggleRow(
+                            "Sync All Audio & Video Apps",
+                            "Light reacts to any media playback automatically",
+                            cfg.rhythmAllApps, textPrimary, textSecondary
+                        ) { onUpdate(cfg.copy(rhythmAllApps = it)) }
+
+                        if (!cfg.rhythmAllApps) {
+                            HorizontalDivider(color = textSecondary.copy(alpha = 0.16f))
+                            Text(
+                                "Select apps to sync (${cfg.rhythmPackages.size} selected). Enable Notif Access in Settings for per-app detection.",
+                                fontSize = 12.sp, color = textSecondary
+                            )
+                            val displayList = if (showAllApps) installedApps else installedApps.take(10)
+                            displayList.forEach { (pkg, label) ->
+                                val checked = cfg.rhythmPackages.contains(pkg)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .clickable {
+                                            val next = if (checked) cfg.rhythmPackages - pkg else cfg.rhythmPackages + pkg
+                                            onUpdate(cfg.copy(rhythmPackages = next))
+                                        }
+                                        .padding(vertical = 4.dp, horizontal = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(label, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = textPrimary)
+                                        Text(pkg, fontSize = 11.sp, color = textSecondary, maxLines = 1)
+                                    }
+                                    Checkbox(checked = checked, onCheckedChange = { isChecked ->
+                                        val next = if (isChecked) cfg.rhythmPackages + pkg else cfg.rhythmPackages - pkg
+                                        onUpdate(cfg.copy(rhythmPackages = next))
+                                    })
+                                }
+                            }
+                            if (installedApps.size > 10) {
+                                TextButton(
+                                    onClick = { showAllApps = !showAllApps },
+                                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                                ) {
+                                    Text(if (showAllApps) "Show Fewer Apps" else "Show All ${installedApps.size} Installed Apps", color = accent)
+                                }
+                            }
+                        }
+                    }
+
                 // TAB 3: PRESETS & SCHEDULE
                 3 -> {
                     GlassCard(dark) {
@@ -857,5 +928,28 @@ private fun DockItem(label: String, icon: ImageVector, selected: Boolean, accent
     ) {
         Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(20.dp))
         Text(label, fontSize = 10.sp, color = tint, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+    }
+}
+
+@Composable
+private fun DashRgbLogo() {
+    Canvas(modifier = Modifier.size(38.dp)) {
+        val c = Offset(size.width / 2f, size.height / 2f)
+        val outerR = size.minDimension * 0.44f
+        drawCircle(
+            brush = Brush.sweepGradient(
+                listOf(Color(0xFFFF3B30), Color(0xFFFFCC00), Color(0xFF34C759), Color(0xFF00D4FF), Color(0xFFAF52DE), Color(0xFFFF3B30))
+            ),
+            radius = outerR,
+            center = c,
+            style = Stroke(width = 3.2.dp.toPx())
+        )
+        val rLens = size.minDimension * 0.16f
+        val topC = Offset(c.x, c.y - rLens * 1.15f)
+        val botC = Offset(c.x, c.y + rLens * 1.15f)
+        drawCircle(Color(0xFF0A0E1A), rLens, topC)
+        drawCircle(Color(0xFF00D4FF), rLens, topC, style = Stroke(1.8.dp.toPx()))
+        drawCircle(Color(0xFF0A0E1A), rLens, botC)
+        drawCircle(Color(0xFFB54CFF), rLens, botC, style = Stroke(1.8.dp.toPx()))
     }
 }

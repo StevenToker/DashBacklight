@@ -1,10 +1,12 @@
 package com.dashdazz.light
 
 import android.graphics.Color
+import android.util.Log
 import java.io.File
 import java.io.FileOutputStream
 
 object Aw21024Driver {
+    private const val TAG = "Aw21024Driver"
     private const val LED_DIR = "/sys/class/leds/aw21024_led"
     private val regFile = File(LED_DIR, "reg")
     private val hwenFile = File(LED_DIR, "hwen")
@@ -17,9 +19,10 @@ object Aw21024Driver {
     @Synchronized
     private fun writeNode(file: File, value: String): Boolean {
         return try {
-            FileOutputStream(file).use { it.write(value.toByteArray()) }
+            FileOutputStream(file).use { it.write("$value\n".toByteArray()) }
             true
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed writing '$value' to ${file.path}: ${e.message}")
             false
         }
     }
@@ -29,7 +32,9 @@ object Aw21024Driver {
         val br = ((brightnessPct.coerceIn(0, 100) * 255) / 100)
         val brHex = String.format("0x%02x", br)
         if (!writeNode(hwenFile, "1")) return false
+        try { Thread.sleep(15) } catch (_: InterruptedException) {}
         writeNode(effectFile, "2")
+        try { Thread.sleep(15) } catch (_: InterruptedException) {}
         writeNode(regFile, "0x00 0x11")
         writeNode(regFile, "0x6e 0xff")
         writeNode(regFile, "0x7a 0x01")
@@ -67,7 +72,6 @@ object Aw21024Driver {
         writeNode(effectFile, "0")
         writeNode(regFile, "0xa1 0x00")
         writeNode(regFile, "0xab 0x00")
-        writeNode(hwenFile, "0")
         initialized = false
     }
 }

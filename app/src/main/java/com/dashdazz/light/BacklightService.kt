@@ -9,7 +9,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Color
+import android.content.ComponentName
 import android.media.AudioManager
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
 import android.media.audiofx.Visualizer
 import android.os.BatteryManager
 import android.os.IBinder
@@ -91,6 +94,25 @@ class BacklightService : Service() {
         startAudioMonitor()
     }
 
+
+    private fun isRhythmMediaActive(cfg: BacklightConfig): Boolean {
+        val am = getSystemService(AudioManager::class.java)
+        if (am?.isMusicActive != true) return false
+        if (cfg.rhythmAllApps) return true
+        return try {
+            val msm = getSystemService(MediaSessionManager::class.java)
+            val comp = ComponentName(this, BacklightNotificationListener::class.java)
+            val sessions = msm?.getActiveSessions(comp) ?: return true
+            sessions.any { ctrl ->
+                val st = ctrl.playbackState?.state
+                (st == PlaybackState.STATE_PLAYING || st == PlaybackState.STATE_BUFFERING) &&
+                    cfg.rhythmPackages.contains(ctrl.packageName)
+            }
+        } catch (_: SecurityException) {
+            true
+        }
+    }
+
     private fun startAudioMonitor() {
         audioMonitorJob?.cancel()
         audioMonitorJob = scope.launch {
@@ -98,7 +120,7 @@ class BacklightService : Service() {
             var wasPlaying = false
             while (isActive) {
                 val cfg = BacklightPrefs.load(this@BacklightService)
-                val playing = cfg.engineEnabled && cfg.rhythmEnabled && (am?.isMusicActive == true)
+                val playing = cfg.engineEnabled && cfg.rhythmEnabled && isRhythmMediaActive(cfg)
                 if (playing != wasPlaying) {
                     wasPlaying = playing
                     refreshEngine()
@@ -248,8 +270,7 @@ class BacklightService : Service() {
         animJob?.cancel()
         releaseVisualizer()
         val cfg = BacklightPrefs.load(this)
-        val am = getSystemService(AudioManager::class.java)
-        val mediaPlaying = am?.isMusicActive == true
+        val mediaPlaying = isRhythmMediaActive(cfg)
 
         if (!previewActive && (!cfg.engineEnabled || isInQuietHours(cfg))) {
             scope.launch { Aw21024Driver.turnOff() }
