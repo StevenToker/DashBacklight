@@ -9,10 +9,15 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Color
+import android.media.AudioManager
+import android.media.audiofx.Visualizer
 import android.os.BatteryManager
 import android.os.IBinder
+import android.telephony.TelephonyManager
 import kotlinx.coroutines.*
+import java.util.Calendar
 import kotlin.math.PI
+import kotlin.math.hypot
 import kotlin.math.sin
 
 class BacklightService : Service() {
@@ -20,19 +25,50 @@ class BacklightService : Service() {
         const val ACTION_APPLY = "com.dashdazz.light.APPLY"
         const val ACTION_PREVIEW = "com.dashdazz.light.PREVIEW"
         const val ACTION_PULSE = "com.dashdazz.light.PULSE"
+        const val ACTION_TEST_CALL = "com.dashdazz.light.TEST_CALL"
+        const val ACTION_NOTIF_FLASH = "com.dashdazz.light.NOTIF_FLASH"
         const val ACTION_STOP_LED = "com.dashdazz.light.STOP_LED"
         private const val CH_ID = "dash_backlight_engine"
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var animJob: Job? = null
-    private var isCharging = false
-    private var previewActive = false
+    private var audioMonitorJob: Job? = null
+    private var visualizer: Visualizer? = null
 
-    private val powerReceiver = object : BroadcastReceiver() {
+    @Volatile private var bassLevel = 0f
+    @Volatile private var trebleLevel = 0f
+    @Volatile private var isCharging = false
+    @Volatile private var batteryPct = 50
+    @Volatile private var isRinging = false
+    @Volatile private var previewActive = false
+
+    private val systemReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            isCharging = intent?.action == Intent.ACTION_POWER_CONNECTED
-            refreshEngine()
+            when (intent?.action) {
+                Intent.ACTION_BATTERY_CHANGED -> {
+                    val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, 50)
+                    val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+                    batteryPct = (level * 100) / scale
+                    val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+                    val plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
+                    val nowCharging = plugged != 0 ||
+                        status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                        status == BatteryManager.BATTERY_STATUS_FULL
+                    if (nowCharging != isCharging) {
+                        isCharging = nowCharging
+                        refreshEngine()
+                    }
+                }
+                TelephonyManager.ACTION_PHONE_STATE_CHANGED -> {
+                    val state = intent.getStringExtra(TelephonyManager.EXTRA_STATE)
+                    val ringingNow = state == TelephonyManager.EXTRA_STATE_RINGING
+                    if (ringingNow != isRinging) {
+                        isRinging = ringingNow
+                        refreshEngine()
+                    }
+                }
+            }
         }
     }
 
@@ -41,18 +77,35 @@ class BacklightService : Service() {
         val ch = NotificationChannel(CH_ID, "Backlight Engine", NotificationManager.IMPORTANCE_MIN)
         getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
         val notif = Notification.Builder(this, CH_ID)
-            .setContentTitle("Backlight Engine Active")
-            .setContentText("Controlling AW21024 rear RGB rings")
+            .setContentTitle("Dash Backlight Active")
+            .setContentText("AW21024 zero-root RGB engine running")
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .build()
         startForeground(101, notif)
 
-        val bm = getSystemService(BatteryManager::class.java)
-        isCharging = bm?.isCharging == true
-        registerReceiver(powerReceiver, IntentFilter().apply {
-            addAction(Intent.ACTION_POWER_CONNECTED)
-            addAction(Intent.ACTION_POWER_DISCONNECTED)
+        registerReceiver(systemReceiver, IntentFilter().apply {
+            addAction(Intent.ACTION_BATTERY_CHANGED)
+            addAction(TelephonyManager.ACTION_PHONE_STATE_CHANGED)
         })
+
+        startAudioMonitor()
+    }
+
+    private fun startAudioMonitor() {
+        audioMonitorJob?.cancel()
+        audioMonitorJob = scope.launch {
+            val am = getSystemService(AudioManager::class.java)
+            var wasPlaying = false
+            while (isActive) {
+                val cfg = BacklightPrefs.load(this@BacklightService)
+                val playing = cfg.engineEnabled && cfg.rhythmEnabled && (am?.isMusicActive == true)
+                if (playing != wasPlaying) {
+                    wasPlaying = playing
+                    refreshEngine()
+                }
+                delay(700)
+            }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -62,14 +115,30 @@ class BacklightService : Service() {
                 refreshEngine()
             }
             ACTION_PULSE -> runTestPulse()
+            ACTION_TEST_CALL -> runAlertBurst(isCall = true, durationMs = 4500L)
+            ACTION_NOTIF_FLASH -> {
+                val dur = BacklightPrefs.load(this).notifDurationSec.coerceIn(1, 15) * 1000L
+                runAlertBurst(isCall = false, durationMs = dur)
+            }
             ACTION_STOP_LED -> {
                 previewActive = false
+                releaseVisualizer()
                 animJob?.cancel()
                 Aw21024Driver.turnOff()
             }
             else -> refreshEngine()
         }
         return START_STICKY
+    }
+
+    private fun isInQuietHours(cfg: BacklightConfig): Boolean {
+        if (!cfg.dndEnabled) return false
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        return if (cfg.dndStartHour > cfg.dndEndHour) {
+            hour >= cfg.dndStartHour || hour < cfg.dndEndHour
+        } else {
+            hour in cfg.dndStartHour until cfg.dndEndHour
+        }
     }
 
     private fun runTestPulse() {
@@ -81,90 +150,310 @@ class BacklightService : Service() {
                 for (step in 0..20) {
                     val f = sin((step / 20.0) * PI).toFloat()
                     Aw21024Driver.setFourZones(cfg.t1, cfg.t2, cfg.b1, cfg.b2, (cfg.brightness * f).toInt())
-                    delay(40)
+                    delay(35)
                 }
             }
             refreshEngine()
         }
     }
 
-    private fun refreshEngine() {
+    private fun runAlertBurst(isCall: Boolean, durationMs: Long) {
         animJob?.cancel()
         val cfg = BacklightPrefs.load(this)
-        val shouldLight = previewActive || (cfg.engineEnabled && (cfg.alwaysOn || (cfg.chargingTrigger && isCharging)))
-        if (!shouldLight) {
-            scope.launch { Aw21024Driver.turnOff() }
-            return
-        }
-
+        val c1 = if (isCall) cfg.callColor1 else cfg.notifColor1
+        val c2 = if (isCall) cfg.callColor2 else cfg.notifColor2
+        val pat = if (isCall) cfg.callPattern else cfg.notifPattern
         animJob = scope.launch {
             Aw21024Driver.initDualRing(cfg.brightness)
+            val endAt = System.currentTimeMillis() + durationMs
             var tick = 0
-            while (isActive) {
-                when (cfg.mode) {
-                    EffectMode.SOLID -> {
-                        Aw21024Driver.setFourZones(cfg.t1, cfg.t1, cfg.t1, cfg.t1, cfg.brightness)
-                        delay(500)
-                    }
-                    EffectMode.GRADIENT -> {
-                        Aw21024Driver.setFourZones(cfg.t1, cfg.t1, cfg.b1, cfg.b1, cfg.brightness)
-                        delay(500)
-                    }
-                    EffectMode.FOUR_COLOR -> {
-                        Aw21024Driver.setFourZones(cfg.t1, cfg.t2, cfg.b1, cfg.b2, cfg.brightness)
-                        delay(500)
-                    }
-                    EffectMode.BREATHING -> {
-                        val f = ((sin(tick * 0.12) + 1.0) / 2.0).toFloat()
-                        val br = (cfg.brightness * (0.12f + 0.88f * f)).toInt()
-                        Aw21024Driver.setFourZones(cfg.t1, cfg.t2, cfg.b1, cfg.b2, br)
-                        delay(45)
-                    }
-                    EffectMode.BLINK -> {
-                        val on = (tick % 10) < 5
-                        Aw21024Driver.setFourZones(cfg.t1, cfg.t2, cfg.b1, cfg.b2, if (on) cfg.brightness else 0)
-                        delay(90)
-                    }
-                    EffectMode.PULSE -> {
-                        val phase = tick % 24
-                        val br = if (phase in 0..3 || phase in 6..9) cfg.brightness else (cfg.brightness / 10)
-                        Aw21024Driver.setFourZones(cfg.t1, cfg.t2, cfg.b1, cfg.b2, br)
-                        delay(70)
-                    }
-                    EffectMode.RAINBOW -> {
-                        val h1 = (tick * 5f) % 360f
-                        val h2 = (h1 + 90f) % 360f
-                        val h3 = (h1 + 180f) % 360f
-                        val h4 = (h1 + 270f) % 360f
-                        Aw21024Driver.setFourZones(
-                            Color.HSVToColor(floatArrayOf(h1, 1f, 1f)),
-                            Color.HSVToColor(floatArrayOf(h2, 1f, 1f)),
-                            Color.HSVToColor(floatArrayOf(h3, 1f, 1f)),
-                            Color.HSVToColor(floatArrayOf(h4, 1f, 1f)),
-                            cfg.brightness
-                        )
-                        delay(55)
-                    }
-                    EffectMode.AURORA -> {
-                        val h1 = (150f + 50f * sin(tick * 0.08).toFloat())
-                        val h2 = (250f + 45f * sin(tick * 0.08 + 1.5).toFloat())
-                        Aw21024Driver.setFourZones(
-                            Color.HSVToColor(floatArrayOf(h1, 0.9f, 1f)),
-                            Color.HSVToColor(floatArrayOf((h1 + 20f) % 360f, 0.9f, 1f)),
-                            Color.HSVToColor(floatArrayOf(h2, 0.9f, 1f)),
-                            Color.HSVToColor(floatArrayOf((h2 + 20f) % 360f, 0.9f, 1f)),
-                            cfg.brightness
-                        )
-                        delay(60)
-                    }
-                }
-                tick++
+            while (isActive && System.currentTimeMillis() < endAt) {
+                renderAlertFrame(c1, c2, pat, cfg.brightness, tick++)
+                delay(55)
+            }
+            refreshEngine()
+        }
+    }
+
+    private fun renderAlertFrame(c1: Int, c2: Int, pat: AlertPattern, brightness: Int, tick: Int) {
+        when (pat) {
+            AlertPattern.PULSE -> {
+                val f = ((sin(tick * 0.25) + 1.0) / 2.0).toFloat()
+                Aw21024Driver.setFourZones(c1, c1, c2, c2, (brightness * (0.1f + 0.9f * f)).toInt())
+            }
+            AlertPattern.DOUBLE_FLASH -> {
+                val p = tick % 18
+                val on = p in 0..2 || p in 5..7
+                Aw21024Driver.setFourZones(c1, c1, c2, c2, if (on) brightness else 0)
+            }
+            AlertPattern.STROBE -> {
+                val on = (tick % 4) < 2
+                Aw21024Driver.setFourZones(c1, c2, c2, c1, if (on) brightness else 0)
+            }
+            AlertPattern.DUAL_WAVE -> {
+                val swap = (tick % 10) < 5
+                if (swap) Aw21024Driver.setFourZones(c1, c1, c2, c2, brightness)
+                else Aw21024Driver.setFourZones(c2, c2, c1, c1, brightness)
+            }
+            AlertPattern.RAINBOW -> {
+                val h = (tick * 12f) % 360f
+                Aw21024Driver.setFourZones(
+                    Color.HSVToColor(floatArrayOf(h, 1f, 1f)),
+                    Color.HSVToColor(floatArrayOf((h + 90f) % 360f, 1f, 1f)),
+                    Color.HSVToColor(floatArrayOf((h + 180f) % 360f, 1f, 1f)),
+                    Color.HSVToColor(floatArrayOf((h + 270f) % 360f, 1f, 1f)),
+                    brightness
+                )
             }
         }
     }
 
+    private fun attachVisualizer(): Boolean {
+        releaseVisualizer()
+        return runCatching {
+            val v = Visualizer(0)
+            v.captureSize = Visualizer.getCaptureSizeRange()[0]
+            v.setDataCaptureListener(object : Visualizer.OnDataCaptureListener {
+                override fun onWaveFormDataCapture(vis: Visualizer?, waveform: ByteArray?, rate: Int) {}
+                override fun onFftDataCapture(vis: Visualizer?, fft: ByteArray?, rate: Int) {
+                    if (fft == null || fft.size < 16) return
+                    var lowSum = 0.0
+                    for (i in 2 until 12 step 2) {
+                        lowSum += hypot(fft[i].toDouble(), fft[i + 1].toDouble())
+                    }
+                    var highSum = 0.0
+                    val limit = fft.size.coerceAtMost(48)
+                    for (i in 14 until limit step 2) {
+                        highSum += hypot(fft[i].toDouble(), fft[i + 1].toDouble())
+                    }
+                    bassLevel = (lowSum / 140.0).toFloat().coerceIn(0f, 1f)
+                    trebleLevel = (highSum / 180.0).toFloat().coerceIn(0f, 1f)
+                }
+            }, Visualizer.getMaxCaptureRate() / 2, false, true)
+            v.enabled = true
+            visualizer = v
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun releaseVisualizer() {
+        runCatching {
+            visualizer?.enabled = false
+            visualizer?.release()
+        }
+        visualizer = null
+    }
+
+    private fun refreshEngine() {
+        animJob?.cancel()
+        releaseVisualizer()
+        val cfg = BacklightPrefs.load(this)
+        val am = getSystemService(AudioManager::class.java)
+        val mediaPlaying = am?.isMusicActive == true
+
+        if (!previewActive && (!cfg.engineEnabled || isInQuietHours(cfg))) {
+            scope.launch { Aw21024Driver.turnOff() }
+            return
+        }
+        if (!previewActive && !isCharging && batteryPct <= cfg.lowBatteryCutoff) {
+            scope.launch { Aw21024Driver.turnOff() }
+            return
+        }
+
+        // Priority 1: Incoming Call
+        if (isRinging && cfg.callTrigger) {
+            animJob = scope.launch {
+                Aw21024Driver.initDualRing(cfg.brightness)
+                var tick = 0
+                while (isActive && isRinging) {
+                    renderAlertFrame(cfg.callColor1, cfg.callColor2, cfg.callPattern, cfg.brightness, tick++)
+                    delay(50)
+                }
+                Aw21024Driver.turnOff()
+            }
+            return
+        }
+
+        // Priority 2: Video / Media Rhythm
+        if (!previewActive && cfg.rhythmEnabled && mediaPlaying) {
+            val hasVis = attachVisualizer()
+            animJob = scope.launch {
+                Aw21024Driver.initDualRing(cfg.brightness)
+                val gain = 0.5f + (cfg.rhythmSensitivity / 100f) * 1.4f
+                var tick = 0
+                while (isActive) {
+                    val b = if (hasVis) (bassLevel * gain).coerceIn(0.08f, 1f)
+                            else ((sin(tick * 0.35) + 1.0) / 2.0).toFloat().coerceIn(0.15f, 1f)
+                    val t = if (hasVis) (trebleLevel * gain).coerceIn(0.08f, 1f)
+                            else ((sin(tick * 0.52 + 1.2) + 1.0) / 2.0).toFloat().coerceIn(0.15f, 1f)
+
+                    val hue1 = (tick * 4f + b * 120f) % 360f
+                    val hue2 = (hue1 + 140f + t * 90f) % 360f
+                    val cTop = if (cfg.rhythmMultiColor) Color.HSVToColor(floatArrayOf(hue1, 1f, 1f)) else cfg.rhythmColor1
+                    val cBot = if (cfg.rhythmMultiColor) Color.HSVToColor(floatArrayOf(hue2, 1f, 1f)) else cfg.rhythmColor2
+
+                    when (cfg.rhythmStyle) {
+                        RhythmStyle.BASS_PULSE -> {
+                            Aw21024Driver.setFourZones(cTop, cTop, cBot, cBot, (cfg.brightness * b).toInt())
+                        }
+                        RhythmStyle.DUAL_SPECTRUM -> {
+                            val topCol = scaleColor(cTop, t)
+                            val botCol = scaleColor(cBot, b)
+                            Aw21024Driver.setFourZones(topCol, topCol, botCol, botCol, cfg.brightness)
+                        }
+                        RhythmStyle.CINEMA_GLOW -> {
+                            val smooth = ((b + t) * 0.5f).coerceIn(0.25f, 1f)
+                            Aw21024Driver.setFourZones(cTop, cBot, cBot, cTop, (cfg.brightness * smooth).toInt())
+                        }
+                        RhythmStyle.NEON_BOUNCE -> {
+                            val beat = b > 0.55f
+                            val br = if (beat) cfg.brightness else (cfg.brightness * 0.22f).toInt()
+                            Aw21024Driver.setFourZones(cTop, cBot, cTop, cBot, br)
+                        }
+                    }
+                    tick++
+                    delay(40)
+                }
+            }
+            return
+        }
+
+        // Priority 3: Charging Light
+        if (!previewActive && isCharging && cfg.chargingTrigger) {
+            animJob = scope.launch {
+                Aw21024Driver.initDualRing(cfg.brightness)
+                var tick = 0
+                while (isActive && isCharging) {
+                    val baseColor = when {
+                        batteryPct >= cfg.chargeFullThreshold -> cfg.chargeFullColor
+                        batteryPct <= 20 -> cfg.chargeLowColor
+                        else -> cfg.chargeMidColor
+                    }
+                    if (cfg.chargeMultiColor || cfg.chargeStyle == ChargeStyle.MULTI_COLOR) {
+                        val h = (tick * 4f * cfg.speed) % 360f
+                        Aw21024Driver.setFourZones(
+                            Color.HSVToColor(floatArrayOf(h, 1f, 1f)),
+                            Color.HSVToColor(floatArrayOf((h + 60f) % 360f, 1f, 1f)),
+                            Color.HSVToColor(floatArrayOf((h + 150f) % 360f, 1f, 1f)),
+                            Color.HSVToColor(floatArrayOf((h + 240f) % 360f, 1f, 1f)),
+                            cfg.brightness
+                        )
+                        delay(55)
+                    } else {
+                        when (cfg.chargeStyle) {
+                            ChargeStyle.SOLID -> {
+                                Aw21024Driver.setFourZones(baseColor, baseColor, baseColor, baseColor, cfg.brightness)
+                                delay(600)
+                            }
+                            ChargeStyle.BREATHING -> {
+                                val f = ((sin(tick * 0.12 * cfg.speed) + 1.0) / 2.0).toFloat()
+                                val br = (cfg.brightness * (0.15f + 0.85f * f)).toInt()
+                                Aw21024Driver.setFourZones(baseColor, baseColor, baseColor, baseColor, br)
+                                delay(45)
+                            }
+                            ChargeStyle.FLOW -> {
+                                val f1 = ((sin(tick * 0.14 * cfg.speed) + 1.0) / 2.0).toFloat()
+                                val f2 = ((sin(tick * 0.14 * cfg.speed + PI) + 1.0) / 2.0).toFloat()
+                                Aw21024Driver.setFourZones(
+                                    scaleColor(baseColor, 0.25f + 0.75f * f1),
+                                    scaleColor(baseColor, 0.25f + 0.75f * f1),
+                                    scaleColor(baseColor, 0.25f + 0.75f * f2),
+                                    scaleColor(baseColor, 0.25f + 0.75f * f2),
+                                    cfg.brightness
+                                )
+                                delay(45)
+                            }
+                            ChargeStyle.MULTI_COLOR -> delay(55)
+                        }
+                    }
+                    tick++
+                }
+            }
+            return
+        }
+
+        // Priority 4: Preview or Always-On Ambient
+        if (previewActive || cfg.alwaysOn) {
+            animJob = scope.launch {
+                Aw21024Driver.initDualRing(cfg.brightness)
+                var tick = 0
+                val spd = cfg.speed.coerceIn(0.4f, 2.5f)
+                while (isActive) {
+                    when (cfg.mode) {
+                        EffectMode.SOLID -> {
+                            Aw21024Driver.setFourZones(cfg.t1, cfg.t1, cfg.t1, cfg.t1, cfg.brightness)
+                            delay(400)
+                        }
+                        EffectMode.GRADIENT -> {
+                            Aw21024Driver.setFourZones(cfg.t1, cfg.t1, cfg.b1, cfg.b1, cfg.brightness)
+                            delay(400)
+                        }
+                        EffectMode.FOUR_COLOR -> {
+                            Aw21024Driver.setFourZones(cfg.t1, cfg.t2, cfg.b1, cfg.b2, cfg.brightness)
+                            delay(400)
+                        }
+                        EffectMode.BREATHING -> {
+                            val f = ((sin(tick * 0.12 * spd) + 1.0) / 2.0).toFloat()
+                            Aw21024Driver.setFourZones(cfg.t1, cfg.t2, cfg.b1, cfg.b2, (cfg.brightness * (0.12f + 0.88f * f)).toInt())
+                            delay(45)
+                        }
+                        EffectMode.BLINK -> {
+                            val on = ((tick * spd).toInt() % 10) < 5
+                            Aw21024Driver.setFourZones(cfg.t1, cfg.t2, cfg.b1, cfg.b2, if (on) cfg.brightness else 0)
+                            delay(85)
+                        }
+                        EffectMode.PULSE -> {
+                            val phase = (tick * spd).toInt() % 24
+                            val br = if (phase in 0..3 || phase in 6..9) cfg.brightness else (cfg.brightness / 10)
+                            Aw21024Driver.setFourZones(cfg.t1, cfg.t2, cfg.b1, cfg.b2, br)
+                            delay(65)
+                        }
+                        EffectMode.RAINBOW -> {
+                            val h1 = (tick * 5f * spd) % 360f
+                            Aw21024Driver.setFourZones(
+                                Color.HSVToColor(floatArrayOf(h1, 1f, 1f)),
+                                Color.HSVToColor(floatArrayOf((h1 + 90f) % 360f, 1f, 1f)),
+                                Color.HSVToColor(floatArrayOf((h1 + 180f) % 360f, 1f, 1f)),
+                                Color.HSVToColor(floatArrayOf((h1 + 270f) % 360f, 1f, 1f)),
+                                cfg.brightness
+                            )
+                            delay(50)
+                        }
+                        EffectMode.AURORA -> {
+                            val h1 = (150f + 50f * sin(tick * 0.08 * spd).toFloat())
+                            val h2 = (250f + 45f * sin(tick * 0.08 * spd + 1.5).toFloat())
+                            Aw21024Driver.setFourZones(
+                                Color.HSVToColor(floatArrayOf(h1, 0.9f, 1f)),
+                                Color.HSVToColor(floatArrayOf((h1 + 22f) % 360f, 0.9f, 1f)),
+                                Color.HSVToColor(floatArrayOf(h2, 0.9f, 1f)),
+                                Color.HSVToColor(floatArrayOf((h2 + 22f) % 360f, 0.9f, 1f)),
+                                cfg.brightness
+                            )
+                            delay(55)
+                        }
+                    }
+                    tick++
+                }
+            }
+            return
+        }
+
+        scope.launch { Aw21024Driver.turnOff() }
+    }
+
+    private fun scaleColor(color: Int, factor: Float): Int {
+        val f = factor.coerceIn(0f, 1f)
+        return Color.rgb(
+            (Color.red(color) * f).toInt(),
+            (Color.green(color) * f).toInt(),
+            (Color.blue(color) * f).toInt()
+        )
+    }
+
     override fun onDestroy() {
-        unregisterReceiver(powerReceiver)
+        runCatching { unregisterReceiver(systemReceiver) }
+        releaseVisualizer()
+        audioMonitorJob?.cancel()
         animJob?.cancel()
         scope.cancel()
         Aw21024Driver.turnOff()
