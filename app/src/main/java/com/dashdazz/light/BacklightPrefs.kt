@@ -10,7 +10,8 @@ enum class EffectMode(val label: String, val desc: String) {
     RAINBOW("Rainbow", "Continuous full-spectrum hue rotation"),
     GRADIENT("Gradient", "Two-color gradient across Top & Bottom rings"),
     FOUR_COLOR("4-Color", "Independent T1, T2, B1, B2 quad-zone lighting"),
-    PULSE("Pulse", "Energetic double-beat ring pulse")
+    PULSE("Pulse", "Energetic double-beat ring pulse"),
+    LIQUID_GLASS("Liquid Glass", "Frosted prism shimmer in ice-cyan, pearl & violet")
 }
 
 enum class ChargeStyle(val label: String) {
@@ -34,6 +35,23 @@ enum class RhythmStyle(val label: String, val desc: String) {
     CINEMA_GLOW("Cinema Glow", "Smooth ambient color shift matching audio intensity"),
     NEON_BOUNCE("Neon Bounce", "High-energy multi-color reactive flash")
 }
+
+private val DEFAULT_RHYTHM_PKGS = setOf(
+    "com.google.android.youtube",
+    "app.revanced.android.youtube",
+    "com.spotify.music",
+    "com.netflix.mediaclient",
+    "org.videolan.vlc"
+)
+
+private val DEFAULT_NOTIF_PKGS = setOf(
+    "com.whatsapp",
+    "org.telegram.messenger",
+    "tw.nekomimi.nekogram",
+    "com.instagram.android",
+    "com.google.android.apps.messaging",
+    "com.google.android.gm"
+)
 
 data class BacklightConfig(
     val engineEnabled: Boolean = true,
@@ -62,14 +80,16 @@ data class BacklightConfig(
     val callColor2: Int = 0xFF007AFF.toInt(),
     val callPattern: AlertPattern = AlertPattern.DUAL_WAVE,
 
-    // Notification customization
+    // Notification customization + app list
     val notifTrigger: Boolean = true,
     val notifColor1: Int = 0xFF00D4FF.toInt(),
     val notifColor2: Int = 0xFFAF52DE.toInt(),
     val notifPattern: AlertPattern = AlertPattern.DOUBLE_FLASH,
     val notifDurationSec: Int = 4,
+    val notifAllApps: Boolean = true,
+    val notifPackages: Set<String> = DEFAULT_NOTIF_PKGS,
 
-    // Video / Media Rhythm customization
+    // Video / Media Rhythm customization + app list
     val rhythmEnabled: Boolean = false,
     val rhythmStyle: RhythmStyle = RhythmStyle.DUAL_SPECTRUM,
     val rhythmSensitivity: Int = 75,
@@ -77,7 +97,7 @@ data class BacklightConfig(
     val rhythmColor2: Int = 0xFFFF2D55.toInt(),
     val rhythmMultiColor: Boolean = true,
     val rhythmAllApps: Boolean = true,
-    val rhythmPackages: Set<String> = setOf("com.google.android.youtube", "com.spotify.music", "com.netflix.mediaclient", "org.videolan.vlc"),
+    val rhythmPackages: Set<String> = DEFAULT_RHYTHM_PKGS,
 
     // Power & Schedule
     val dndEnabled: Boolean = false,
@@ -121,6 +141,8 @@ object BacklightPrefs {
             notifColor2 = sp.getInt("notif_c2", 0xFFAF52DE.toInt()),
             notifPattern = runCatching { AlertPattern.valueOf(sp.getString("notif_pat", "") ?: "") }.getOrDefault(AlertPattern.DOUBLE_FLASH),
             notifDurationSec = sp.getInt("notif_dur", 4),
+            notifAllApps = sp.getBoolean("notif_all_apps", true),
+            notifPackages = sp.getStringSet("notif_pkgs", DEFAULT_NOTIF_PKGS)?.toSet() ?: DEFAULT_NOTIF_PKGS,
 
             rhythmEnabled = sp.getBoolean("rhythm_on", false),
             rhythmStyle = runCatching { RhythmStyle.valueOf(sp.getString("rhythm_style", "") ?: "") }.getOrDefault(RhythmStyle.DUAL_SPECTRUM),
@@ -129,7 +151,7 @@ object BacklightPrefs {
             rhythmColor2 = sp.getInt("rhythm_c2", 0xFFFF2D55.toInt()),
             rhythmMultiColor = sp.getBoolean("rhythm_multi", true),
             rhythmAllApps = sp.getBoolean("rhythm_all_apps", true),
-            rhythmPackages = sp.getStringSet("rhythm_pkgs", setOf("com.google.android.youtube", "com.spotify.music", "com.netflix.mediaclient", "org.videolan.vlc"))?.toSet() ?: emptySet(),
+            rhythmPackages = sp.getStringSet("rhythm_pkgs", DEFAULT_RHYTHM_PKGS)?.toSet() ?: DEFAULT_RHYTHM_PKGS,
 
             dndEnabled = sp.getBoolean("dnd_on", false),
             dndStartHour = sp.getInt("dnd_start", 23),
@@ -166,6 +188,8 @@ object BacklightPrefs {
             .putInt("notif_c2", cfg.notifColor2)
             .putString("notif_pat", cfg.notifPattern.name)
             .putInt("notif_dur", cfg.notifDurationSec)
+            .putBoolean("notif_all_apps", cfg.notifAllApps)
+            .putStringSet("notif_pkgs", cfg.notifPackages)
             .putBoolean("rhythm_on", cfg.rhythmEnabled)
             .putString("rhythm_style", cfg.rhythmStyle.name)
             .putInt("rhythm_sens", cfg.rhythmSensitivity)

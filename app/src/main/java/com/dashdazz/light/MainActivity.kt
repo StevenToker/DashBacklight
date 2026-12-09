@@ -96,10 +96,20 @@ class MainActivity : ComponentActivity() {
 }
 
 private val SWATCH_COLORS = listOf(
-    0xFF00C2FF.toInt(), 0xFF00D4FF.toInt(), 0xFF007AFF.toInt(), 0xFF4F46E5.toInt(), 0xFF7B2CFF.toInt(),
-    0xFF9D34FF.toInt(), 0xFFD946EF.toInt(), 0xFFFF2D55.toInt(), 0xFFFF3B30.toInt(), 0xFFFF6B35.toInt(),
-    0xFFFF9500.toInt(), 0xFFFFCC00.toInt(), 0xFFA3E635.toInt(), 0xFF34C759.toInt(), 0xFF00E5A0.toInt(),
-    0xFF14B8A6.toInt(), 0xFF38BDF8.toInt(), 0xFFF472B6.toInt(), 0xFFE2E8F0.toInt(), 0xFFFFFFFF.toInt()
+    // Glass & Ice Prism
+    0xFFE0F7FF.toInt(), 0xFFA5F3FC.toInt(), 0xFF67E8F9.toInt(), 0xFFC4B5FD.toInt(), 0xFFF5D0FE.toInt(),
+    // Electric Blues & Cyans
+    0xFF00F0FF.toInt(), 0xFF00C2FF.toInt(), 0xFF007AFF.toInt(), 0xFF2563EB.toInt(), 0xFF4F46E5.toInt(),
+    // Purples & Magentas
+    0xFF7B2CFF.toInt(), 0xFF9D34FF.toInt(), 0xFFAF52DE.toInt(), 0xFFD946EF.toInt(), 0xFFFF007F.toInt(),
+    // Reds & Corals
+    0xFFFF2D55.toInt(), 0xFFFF3B30.toInt(), 0xFFEF4444.toInt(), 0xFFFB7185.toInt(), 0xFFFF6B35.toInt(),
+    // Ambers, Golds & Yellows
+    0xFFFF9500.toInt(), 0xFFF59E0B.toInt(), 0xFFFFCC00.toInt(), 0xFFFDE047.toInt(), 0xFFBEF264.toInt(),
+    // Greens, Mints & Teals
+    0xFF84CC16.toInt(), 0xFF34C759.toInt(), 0xFF10B981.toInt(), 0xFF00E5A0.toInt(), 0xFF14B8A6.toInt(),
+    // Pastels & Pure Whites
+    0xFF38BDF8.toInt(), 0xFFF472B6.toInt(), 0xFFFDA4AF.toInt(), 0xFFE2E8F0.toInt(), 0xFFFFFFFF.toInt()
 )
 
 private data class ScenePreset(
@@ -108,11 +118,15 @@ private data class ScenePreset(
 )
 
 private val PRESETS = listOf(
+    ScenePreset("Liquid Glass", "Frosted ice-cyan, pearl & violet prism shimmer", 0xFFA5F3FC.toInt(), 0xFFE0F7FF.toInt(), 0xFFC4B5FD.toInt(), 0xFF67E8F9.toInt(), EffectMode.LIQUID_GLASS),
+    ScenePreset("Frost Prism", "Crystal sky blue & diamond white glow", 0xFF67E8F9.toInt(), 0xFFFFFFFF.toInt(), 0xFF38BDF8.toInt(), 0xFFE0F7FF.toInt(), EffectMode.BREATHING),
     ScenePreset("Cyberpunk", "Electric cyan & neon magenta", 0xFF00F0FF.toInt(), 0xFF00B8FF.toInt(), 0xFFFF007F.toInt(), 0xFF9D34FF.toInt(), EffectMode.GRADIENT),
-    ScenePreset("Ocean Aurora", "Deep aqua & arctic violet", 0xFF00E5A0.toInt(), 0xFF00C2FF.toInt(), 0xFF4F46E5.toInt(), 0xFF7B2CFF.toInt(), EffectMode.AURORA),
+    ScenePreset("Ocean Aurora", "Deep aqua & arctic violet flow", 0xFF00E5A0.toInt(), 0xFF00C2FF.toInt(), 0xFF4F46E5.toInt(), 0xFF7B2CFF.toInt(), EffectMode.AURORA),
     ScenePreset("Sunset Lava", "Amber gold & crimson pulse", 0xFFFFCC00.toInt(), 0xFFFF9500.toInt(), 0xFFFF3B30.toInt(), 0xFFFF2D55.toInt(), EffectMode.BREATHING),
     ScenePreset("Emerald Matrix", "Pure neon green dual rings", 0xFF00E5A0.toInt(), 0xFF34C759.toInt(), 0xFF34C759.toInt(), 0xFF14B8A6.toInt(), EffectMode.PULSE),
-    ScenePreset("Vaporwave", "Pastel pink & sky blue", 0xFFF472B6.toInt(), 0xFFD946EF.toInt(), 0xFF38BDF8.toInt(), 0xFF00D4FF.toInt(), EffectMode.FOUR_COLOR),
+    ScenePreset("Vaporwave", "Pastel pink & sky blue quad-zone", 0xFFF472B6.toInt(), 0xFFD946EF.toInt(), 0xFF38BDF8.toInt(), 0xFF00D4FF.toInt(), EffectMode.FOUR_COLOR),
+    ScenePreset("Crimson Nitro", "Racing red & hot coral pulse", 0xFFFF3B30.toInt(), 0xFFFF6B35.toInt(), 0xFFFF2D55.toInt(), 0xFFFF3B30.toInt(), EffectMode.PULSE),
+    ScenePreset("Golden Hour", "Warm champagne gold & soft peach", 0xFFFDE047.toInt(), 0xFFFFCC00.toInt(), 0xFFFF9500.toInt(), 0xFFFDA4AF.toInt(), EffectMode.GRADIENT),
     ScenePreset("Spectrum Pro", "Full 360° rainbow rotation", 0xFFFF3B30.toInt(), 0xFFFFCC00.toInt(), 0xFF34C759.toInt(), 0xFF007AFF.toInt(), EffectMode.RAINBOW)
 )
 
@@ -130,9 +144,41 @@ private fun LiquidBacklightApp(
 
     var expandCharging by remember { mutableStateOf(true) }
     var expandCalls by remember { mutableStateOf(false) }
-    var expandNotifs by remember { mutableStateOf(false) }
+    var expandNotifs by remember { mutableStateOf(true) }
+
+    var rhythmSearch by remember { mutableStateOf("") }
+    var showAllRhythmApps by remember { mutableStateOf(false) }
+    var notifSearch by remember { mutableStateOf("") }
+    var showAllNotifApps by remember { mutableStateOf(false) }
 
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
+
+    val allInstalledApps = remember {
+        val pm = ctx.packageManager
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        pm.queryIntentActivities(intent, 0)
+            .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
+            .distinctBy { it.first }
+            .filter { it.first != ctx.packageName }
+    }
+
+    val rhythmPriority = remember {
+        listOf(
+            "com.google.android.youtube", "app.revanced.android.youtube",
+            "com.google.android.apps.youtube.music", "com.spotify.music",
+            "com.netflix.mediaclient", "com.amazon.avod.thirdpartyclient",
+            "in.startv.hotstar", "org.videolan.vlc", "com.mxtech.videoplayer.ad",
+            "com.instagram.android", "com.zhiliaoapp.musically"
+        )
+    }
+    val notifPriority = remember {
+        listOf(
+            "com.whatsapp", "org.telegram.messenger", "tw.nekomimi.nekogram",
+            "com.instagram.android", "com.google.android.apps.messaging",
+            "com.google.android.gm", "com.discord", "com.snapchat.android",
+            "com.twitter.android", "com.facebook.orca"
+        )
+    }
 
     val dark = cfg.darkGlass
     val textPrimary = if (dark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
@@ -358,7 +404,7 @@ private fun LiquidBacklightApp(
                     }
                 }
 
-                // TAB 1: TRIGGERS (Expandable Charging, Calls, Notifications)
+                // TAB 1: TRIGGERS (Expandable Charging, Calls, Notifications + App List)
                 1 -> {
                     // Charging Light Card
                     GlassCard(dark) {
@@ -452,7 +498,7 @@ private fun LiquidBacklightApp(
                         }
                     }
 
-                    // Notifications Card
+                    // Notifications Card (with Per-App Selection List)
                     GlassCard(dark) {
                         Row(
                             modifier = Modifier.fillMaxWidth().clickable { expandNotifs = !expandNotifs },
@@ -462,7 +508,11 @@ private fun LiquidBacklightApp(
                             Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("Notifications", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = textPrimary)
-                                Text("Tap to customize alert colors, pattern & duration", fontSize = 12.sp, color = textSecondary)
+                                Text(
+                                    if (cfg.notifAllApps) "All apps enabled · tap to pick specific apps"
+                                    else "${cfg.notifPackages.size} apps selected for RGB alerts",
+                                    fontSize = 12.sp, color = textSecondary
+                                )
                             }
                             Switch(checked = cfg.notifTrigger, onCheckedChange = {
                                 onUpdate(cfg.copy(notifTrigger = it))
@@ -504,12 +554,32 @@ private fun LiquidBacklightApp(
                                         ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                                     }
                                 }
+
+                                HorizontalDivider(color = textSecondary.copy(alpha = 0.16f))
+                                AppSelectorSection(
+                                    title = "Notification Apps",
+                                    allAppsLabel = "Flash for All Apps",
+                                    allAppsSub = "Turn off or tap any app below to pick specific apps",
+                                    allApps = cfg.notifAllApps,
+                                    selectedPackages = cfg.notifPackages,
+                                    installedApps = allInstalledApps,
+                                    priorityPackages = notifPriority,
+                                    searchQuery = notifSearch,
+                                    onSearchChange = { notifSearch = it },
+                                    showAll = showAllNotifApps,
+                                    onToggleShowAll = { showAllNotifApps = !showAllNotifApps },
+                                    onAllAppsToggle = { onUpdate(cfg.copy(notifAllApps = it)) },
+                                    onPackagesChange = { next -> onUpdate(cfg.copy(notifAllApps = false, notifPackages = next)) },
+                                    textPrimary = textPrimary,
+                                    textSecondary = textSecondary,
+                                    accent = accent
+                                )
                             }
                         }
                     }
                 }
 
-                // TAB 2: VIDEO & MEDIA RHYTHM
+                // TAB 2: VIDEO & MEDIA RHYTHM (Always-Visible App List + Search)
                 2 -> {
                     val audioGranted = ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
                     GlassCard(dark) {
@@ -564,71 +634,27 @@ private fun LiquidBacklightApp(
                         }
                     }
 
-                    // Synced Video & Music Apps Card
-                    val installedApps = remember {
-                        val pm = ctx.packageManager
-                        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-                        val priority = listOf(
-                            "com.google.android.youtube", "app.revanced.android.youtube",
-                            "com.google.android.apps.youtube.music", "com.spotify.music",
-                            "com.netflix.mediaclient", "com.amazon.avod.thirdpartyclient",
-                            "in.startv.hotstar", "org.videolan.vlc", "com.mxtech.videoplayer.ad",
-                            "com.instagram.android", "com.zhiliaoapp.musically"
-                        )
-                        pm.queryIntentActivities(intent, 0)
-                            .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
-                            .distinctBy { it.first }
-                            .filter { it.first != ctx.packageName }
-                            .sortedWith(compareBy({ val idx = priority.indexOf(it.first); if (idx == -1) 999 else idx }, { it.second }))
-                    }
-                    var showAllApps by remember { mutableStateOf(false) }
-
                     GlassCard(dark) {
-                        Text("Synced Video & Music Apps", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = textPrimary)
-                        ToggleRow(
-                            "Sync All Audio & Video Apps",
-                            "Light reacts to any media playback automatically",
-                            cfg.rhythmAllApps, textPrimary, textSecondary
-                        ) { onUpdate(cfg.copy(rhythmAllApps = it)) }
-
-                        if (!cfg.rhythmAllApps) {
-                            HorizontalDivider(color = textSecondary.copy(alpha = 0.16f))
-                            Text(
-                                "Select apps to sync (${cfg.rhythmPackages.size} selected). Enable Notif Access in Settings for per-app detection.",
-                                fontSize = 12.sp, color = textSecondary
-                            )
-                            val displayList = if (showAllApps) installedApps else installedApps.take(10)
-                            displayList.forEach { (pkg, label) ->
-                                val checked = cfg.rhythmPackages.contains(pkg)
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .clickable {
-                                            val next = if (checked) cfg.rhythmPackages - pkg else cfg.rhythmPackages + pkg
-                                            onUpdate(cfg.copy(rhythmPackages = next))
-                                        }
-                                        .padding(vertical = 4.dp, horizontal = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(label, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = textPrimary)
-                                        Text(pkg, fontSize = 11.sp, color = textSecondary, maxLines = 1)
-                                    }
-                                    Checkbox(checked = checked, onCheckedChange = { isChecked ->
-                                        val next = if (isChecked) cfg.rhythmPackages + pkg else cfg.rhythmPackages - pkg
-                                        onUpdate(cfg.copy(rhythmPackages = next))
-                                    })
-                                }
-                            }
-                            if (installedApps.size > 10) {
-                                TextButton(
-                                    onClick = { showAllApps = !showAllApps },
-                                    modifier = Modifier.align(Alignment.CenterHorizontally)
-                                ) {
-                                    Text(if (showAllApps) "Show Fewer Apps" else "Show All ${installedApps.size} Installed Apps", color = accent)
-                                }
-                            }
+                        AppSelectorSection(
+                            title = "Synced Video & Music Apps",
+                            allAppsLabel = "Sync All Audio & Video Apps",
+                            allAppsSub = "Turn off or tap any app below to sync only chosen apps",
+                            allApps = cfg.rhythmAllApps,
+                            selectedPackages = cfg.rhythmPackages,
+                            installedApps = allInstalledApps,
+                            priorityPackages = rhythmPriority,
+                            searchQuery = rhythmSearch,
+                            onSearchChange = { rhythmSearch = it },
+                            showAll = showAllRhythmApps,
+                            onToggleShowAll = { showAllRhythmApps = !showAllRhythmApps },
+                            onAllAppsToggle = { onUpdate(cfg.copy(rhythmAllApps = it)) },
+                            onPackagesChange = { next -> onUpdate(cfg.copy(rhythmAllApps = false, rhythmPackages = next)) },
+                            textPrimary = textPrimary,
+                            textSecondary = textSecondary,
+                            accent = accent
+                        )
+                        GlassPillButton("Enable Notif Access (Per-App Sync)", Icons.Rounded.Security, false, dark, accent, Modifier.fillMaxWidth()) {
+                            ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                         }
                     }
                 }
@@ -636,13 +662,23 @@ private fun LiquidBacklightApp(
                 // TAB 3: PRESETS & SCHEDULE
                 3 -> {
                     GlassCard(dark) {
-                        Text("Curated RGB Scenes", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = textPrimary)
+                        Text("Liquid Glass & RGB Scenes", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = textPrimary)
                         PRESETS.forEach { p ->
+                            val isSelected = cfg.mode == p.mode && cfg.t1 == p.t1 && cfg.b1 == p.b1
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(16.dp))
-                                    .background(if (dark) Color.White.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.55f))
+                                    .background(
+                                        if (isSelected) accent.copy(alpha = 0.22f)
+                                        else if (dark) Color.White.copy(alpha = 0.06f)
+                                        else Color.White.copy(alpha = 0.55f)
+                                    )
+                                    .border(
+                                        1.dp,
+                                        if (isSelected) accent.copy(alpha = 0.7f) else Color.White.copy(alpha = if (dark) 0.12f else 0.6f),
+                                        RoundedCornerShape(16.dp)
+                                    )
                                     .clickable {
                                         onUpdate(cfg.copy(t1 = p.t1, t2 = p.t2, b1 = p.b1, b2 = p.b2, mode = p.mode))
                                     }
@@ -653,7 +689,8 @@ private fun LiquidBacklightApp(
                                     modifier = Modifier
                                         .size(38.dp)
                                         .clip(CircleShape)
-                                        .background(Brush.linearGradient(listOf(Color(p.t1), Color(p.b1))))
+                                        .background(Brush.linearGradient(listOf(Color(p.t1), Color(p.t2), Color(p.b1))))
+                                        .border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape)
                                 )
                                 Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
@@ -741,29 +778,37 @@ private fun LiquidBacklightApp(
             DockItem("Settings", Icons.Rounded.Settings, tab == 4, accent, textSecondary) { tab = 4 }
         }
 
-        // Rich Color Picker Dialog (20 Swatches + Custom Hue/Sat Sliders)
+        // Rich Color Picker Dialog (35 Swatches + Full Hue/Sat/Value Sliders)
         activePicker?.let { (title, current) ->
             val hsv = remember(current) {
                 FloatArray(3).also { AndroidColor.colorToHSV(current, it) }
             }
             var hue by remember(current) { mutableStateOf(hsv[0]) }
-            var sat by remember(current) { mutableStateOf(hsv[1].coerceAtLeast(0.1f)) }
-            val customCol = AndroidColor.HSVToColor(floatArrayOf(hue, sat, 1f))
+            var sat by remember(current) { mutableStateOf(hsv[1].coerceAtLeast(0.05f)) }
+            var bri by remember(current) { mutableStateOf(hsv[2].coerceAtLeast(0.25f)) }
+            val customCol = AndroidColor.HSVToColor(floatArrayOf(hue, sat, bri))
+            val hexStr = String.format("#%06X", 0xFFFFFF and customCol)
 
             AlertDialog(
                 onDismissRequest = { activePicker = null },
                 title = { Text(title, fontWeight = FontWeight.Bold) },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                         SWATCH_COLORS.chunked(5).forEach { row ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
                                 row.forEach { c ->
                                     Box(
                                         modifier = Modifier
-                                            .size(40.dp)
+                                            .size(38.dp)
                                             .clip(CircleShape)
                                             .background(Color(c))
-                                            .border(2.dp, if (c == current) accent else Color.White.copy(alpha = 0.35f), CircleShape)
+                                            .border(2.dp, if (c == current) accent else Color.White.copy(alpha = 0.4f), CircleShape)
                                             .clickable {
                                                 onPickResult?.invoke(c)
                                                 activePicker = null
@@ -774,11 +819,15 @@ private fun LiquidBacklightApp(
                         }
                         HorizontalDivider()
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Box(modifier = Modifier.size(30.dp).clip(CircleShape).background(Color(customCol)))
-                            Text("Custom Hue & Saturation", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Box(modifier = Modifier.size(32.dp).clip(CircleShape).background(Color(customCol)).border(1.dp, Color.White, CircleShape))
+                            Column {
+                                Text("Custom Color ($hexStr)", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Hue · Saturation · Brightness", fontSize = 11.sp, color = textSecondary)
+                            }
                         }
                         Slider(value = hue, onValueChange = { hue = it }, valueRange = 0f..360f)
                         Slider(value = sat, onValueChange = { sat = it }, valueRange = 0f..1f)
+                        Slider(value = bri, onValueChange = { bri = it }, valueRange = 0.15f..1f)
                     }
                 },
                 confirmButton = {
@@ -790,6 +839,109 @@ private fun LiquidBacklightApp(
                 dismissButton = {
                     TextButton(onClick = { activePicker = null }) { Text("Cancel") }
                 }
+            )
+        }
+    }
+}
+
+@Composable
+private fun AppSelectorSection(
+    title: String,
+    allAppsLabel: String,
+    allAppsSub: String,
+    allApps: Boolean,
+    selectedPackages: Set<String>,
+    installedApps: List<Pair<String, String>>,
+    priorityPackages: List<String>,
+    searchQuery: String,
+    onSearchChange: (String) -> Unit,
+    showAll: Boolean,
+    onToggleShowAll: () -> Unit,
+    onAllAppsToggle: (Boolean) -> Unit,
+    onPackagesChange: (Set<String>) -> Unit,
+    textPrimary: Color,
+    textSecondary: Color,
+    accent: Color
+) {
+    val sortedFiltered = remember(installedApps, selectedPackages, searchQuery) {
+        installedApps
+            .filter { (pkg, label) ->
+                searchQuery.isBlank() ||
+                    label.contains(searchQuery, ignoreCase = true) ||
+                    pkg.contains(searchQuery, ignoreCase = true)
+            }
+            .sortedWith(
+                compareBy(
+                    { if (selectedPackages.contains(it.first)) 0 else 1 },
+                    { val idx = priorityPackages.indexOf(it.first); if (idx == -1) 999 else idx },
+                    { it.second.lowercase() }
+                )
+            )
+    }
+
+    Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = textPrimary)
+    ToggleRow(allAppsLabel, allAppsSub, allApps, textPrimary, textSecondary, onAllAppsToggle)
+
+    Text(
+        text = if (allApps) "Mode: All installed apps (${installedApps.size} available)"
+        else "Mode: Custom (${selectedPackages.size} selected)",
+        fontSize = 12.sp,
+        color = accent,
+        fontWeight = FontWeight.SemiBold
+    )
+
+    OutlinedTextField(
+        value = searchQuery,
+        onValueChange = onSearchChange,
+        placeholder = { Text("Search installed apps...", fontSize = 13.sp) },
+        leadingIcon = { Icon(Icons.Rounded.Search, null, modifier = Modifier.size(18.dp)) },
+        singleLine = true,
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth()
+    )
+
+    val displayList = if (showAll || searchQuery.isNotBlank()) sortedFiltered else sortedFiltered.take(8)
+    displayList.forEach { (pkg, label) ->
+        val checked = if (allApps) true else selectedPackages.contains(pkg)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .clickable {
+                    val base = if (allApps) selectedPackages else selectedPackages
+                    val next = if (!allApps && checked) base - pkg else base + pkg
+                    onPackagesChange(next)
+                }
+                .padding(vertical = 3.dp, horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(label, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = textPrimary)
+                Text(pkg, fontSize = 11.sp, color = textSecondary, maxLines = 1)
+            }
+            Checkbox(
+                checked = checked,
+                onCheckedChange = { isChecked ->
+                    val next = if (allApps) {
+                        if (isChecked) selectedPackages + pkg else selectedPackages - pkg
+                    } else {
+                        if (isChecked) selectedPackages + pkg else selectedPackages - pkg
+                    }
+                    onPackagesChange(next)
+                }
+            )
+        }
+    }
+
+    if (searchQuery.isBlank() && sortedFiltered.size > 8) {
+        TextButton(
+            onClick = onToggleShowAll,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                if (showAll) "Show Fewer Apps" else "Show All ${sortedFiltered.size} Installed Apps",
+                color = accent,
+                fontWeight = FontWeight.SemiBold
             )
         }
     }

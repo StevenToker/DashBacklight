@@ -5,15 +5,15 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Color
-import android.content.ComponentName
 import android.media.AudioManager
+import android.media.audiofx.Visualizer
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
-import android.media.audiofx.Visualizer
 import android.os.BatteryManager
 import android.os.IBinder
 import android.telephony.TelephonyManager
@@ -94,7 +94,6 @@ class BacklightService : Service() {
         startAudioMonitor()
     }
 
-
     private fun isRhythmMediaActive(cfg: BacklightConfig): Boolean {
         val am = getSystemService(AudioManager::class.java)
         if (am?.isMusicActive != true) return false
@@ -116,7 +115,6 @@ class BacklightService : Service() {
     private fun startAudioMonitor() {
         audioMonitorJob?.cancel()
         audioMonitorJob = scope.launch {
-            val am = getSystemService(AudioManager::class.java)
             var wasPlaying = false
             while (isActive) {
                 val cfg = BacklightPrefs.load(this@BacklightService)
@@ -450,6 +448,18 @@ class BacklightService : Service() {
                                 Color.HSVToColor(floatArrayOf((h2 + 22f) % 360f, 0.9f, 1f)),
                                 cfg.brightness
                             )
+                            delay(55)
+                        }
+                        EffectMode.LIQUID_GLASS -> {
+                            val w1 = ((sin(tick * 0.07 * spd) + 1.0) / 2.0).toFloat()
+                            val w2 = ((sin(tick * 0.07 * spd + 1.4) + 1.0) / 2.0).toFloat()
+                            val w3 = ((sin(tick * 0.07 * spd + 2.8) + 1.0) / 2.0).toFloat()
+                            val c1 = Color.HSVToColor(floatArrayOf(190f + 25f * w1, 0.25f + 0.45f * w1, 1f))
+                            val c2 = Color.HSVToColor(floatArrayOf(215f + 35f * w2, 0.18f + 0.42f * w2, 1f))
+                            val c3 = Color.HSVToColor(floatArrayOf(260f + 30f * w3, 0.28f + 0.45f * w3, 1f))
+                            val c4 = Color.HSVToColor(floatArrayOf(180f + 30f * w2, 0.15f + 0.40f * w3, 1f))
+                            val shimmer = (cfg.brightness * (0.70f + 0.30f * w1)).toInt()
+                            Aw21024Driver.setFourZones(c1, c2, c3, c4, shimmer)
                             delay(55)
                         }
                     }
