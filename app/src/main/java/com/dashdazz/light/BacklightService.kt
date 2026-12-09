@@ -11,19 +11,13 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Color
 import android.media.AudioManager
-import android.media.AudioPlaybackConfiguration
-import android.media.audiofx.Visualizer
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.BatteryManager
-import android.os.Handler
 import android.os.IBinder
-import android.os.Looper
-import android.telephony.TelephonyManager
 import kotlinx.coroutines.*
 import java.util.Calendar
 import kotlin.math.PI
-import kotlin.math.hypot
 import kotlin.math.sin
 
 class BacklightService : Service() {
@@ -55,39 +49,19 @@ class BacklightService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var animJob: Job? = null
-    private var visualizer: Visualizer? = null
-    private var playbackCallbackRegistered = false
     private var isForeground = false
 
-    @Volatile private var bassLevel = 0f
-    @Volatile private var trebleLevel = 0f
     @Volatile private var isCharging = false
     @Volatile private var batteryPct = 50
     @Volatile private var isRinging = false
     @Volatile private var previewActive = false
 
-    private val playbackCallback = object : AudioManager.AudioPlaybackCallback() {
-        override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) {
-            refreshEngine()
-        }
-    }
-
-    private val systemReceiver = object : BroadcastReceiver() {
+    private val batteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            when (intent?.action) {
-                Intent.ACTION_BATTERY_CHANGED -> {
-                    val prevCharging = isCharging
-                    parseBatteryIntent(intent)
-                    if (isCharging != prevCharging) refreshEngine()
-                }
-                TelephonyManager.ACTION_PHONE_STATE_CHANGED -> {
-                    val state = intent.getStringExtra(TelephonyManager.EXTRA_STATE)
-                    val ringingNow = state == TelephonyManager.EXTRA_STATE_RINGING
-                    if (ringingNow != isRinging) {
-                        isRinging = ringingNow
-                        refreshEngine()
-                    }
-                }
+            if (intent?.action == Intent.ACTION_BATTERY_CHANGED) {
+                val prevCharging = isCharging
+                parseBatteryIntent(intent)
+                if (isCharging != prevCharging) refreshEngine()
             }
         }
     }
@@ -107,15 +81,12 @@ class BacklightService : Service() {
     override fun onCreate() {
         super.onCreate()
         parseBatteryIntent(registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)))
-        registerReceiver(systemReceiver, IntentFilter().apply {
-            addAction(Intent.ACTION_BATTERY_CHANGED)
-            addAction(TelephonyManager.ACTION_PHONE_STATE_CHANGED)
-        })
+        registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
     }
 
     private fun promoteToForegroundIfNeeded() {
         if (isForeground) return
-        val ch = NotificationChannel(CH_ID, "Backlight Engine", NotificationManager.IMPORTANCE_MIN)
+        val ch = NotificationChannel(CH_ID, "Backlight Core", NotificationManager.IMPORTANCE_MIN)
         getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
         val notif = Notification.Builder(this, CH_ID)
             .setContentTitle("Dash Backlight")
@@ -124,17 +95,6 @@ class BacklightService : Service() {
             .build()
         startForeground(101, notif)
         isForeground = true
-    }
-
-    private fun syncPlaybackCallback(enable: Boolean) {
-        val am = getSystemService(AudioManager::class.java) ?: return
-        if (enable && !playbackCallbackRegistered) {
-            am.registerAudioPlaybackCallback(playbackCallback, Handler(Looper.getMainLooper()))
-            playbackCallbackRegistered = true
-        } else if (!enable && playbackCallbackRegistered) {
-            am.unregisterAudioPlaybackCallback(playbackCallback)
-            playbackCallbackRegistered = false
-        }
     }
 
     private fun isRhythmMediaActive(cfg: BacklightConfig): Boolean {
@@ -190,14 +150,12 @@ class BacklightService : Service() {
     }
 
     private fun shutdownService() {
-        releaseVisualizer()
-        syncPlaybackCallback(false)
         animJob?.cancel()
         scope.launch {
             Aw21024Driver.turnOff()
             withContext(Dispatchers.Main) {
                 if (isForeground) {
-                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
                     isForeground = false
                 }
                 stopSelf()
@@ -282,58 +240,16 @@ class BacklightService : Service() {
         }
     }
 
-    private fun attachVisualizer(): Boolean {
-        releaseVisualizer()
-        return runCatching {
-            val v = Visualizer(0)
-            v.captureSize = Visualizer.getCaptureSizeRange()[0]
-            v.setDataCaptureListener(object : Visualizer.OnDataCaptureListener {
-                override fun onWaveFormDataCapture(vis: Visualizer?, waveform: ByteArray?, rate: Int) {}
-                override fun onFftDataCapture(vis: Visualizer?, fft: ByteArray?, rate: Int) {
-                    if (fft == null || fft.size < 16) return
-                    var lowSum = 0.0
-                    for (i in 2 until 12 step 2) {
-                        lowSum += hypot(fft[i].toDouble(), fft[i + 1].toDouble())
-                    }
-                    var highSum = 0.0
-                    val limit = fft.size.coerceAtMost(48)
-                    for (i in 14 until limit step 2) {
-                        highSum += hypot(fft[i].toDouble(), fft[i + 1].toDouble())
-                    }
-                    bassLevel = (lowSum / 140.0).toFloat().coerceIn(0f, 1f)
-                    trebleLevel = (highSum / 180.0).toFloat().coerceIn(0f, 1f)
-                }
-            }, Visualizer.getMaxCaptureRate() / 2, false, true)
-            v.enabled = true
-            visualizer = v
-            true
-        }.getOrDefault(false)
-    }
-
-    private fun releaseVisualizer() {
-        runCatching {
-            visualizer?.enabled = false
-            visualizer?.release()
-        }
-        visualizer = null
-    }
-
     private fun refreshEngine() {
         animJob?.cancel()
-        releaseVisualizer()
         val cfg = BacklightPrefs.load(this)
-        syncPlaybackCallback(cfg.engineEnabled && cfg.rhythmEnabled)
 
         if (!previewActive && (!cfg.engineEnabled || isInQuietHours(cfg))) {
             shutdownService()
             return
         }
         if (!previewActive && !isCharging && batteryPct <= cfg.lowBatteryCutoff) {
-            if (cfg.rhythmEnabled) {
-                scope.launch { Aw21024Driver.turnOff() }
-            } else {
-                shutdownService()
-            }
+            shutdownService()
             return
         }
 
@@ -351,22 +267,21 @@ class BacklightService : Service() {
             return
         }
 
-        // Priority 2: Video / Media Rhythm
-        val mediaPlaying = isRhythmMediaActive(cfg)
-        if (!previewActive && cfg.rhythmEnabled && mediaPlaying) {
-            val hasVis = attachVisualizer()
+        // Priority 2: Video / Media Rhythm (Mic-Free, Zero-Polling)
+        if (!previewActive && cfg.rhythmEnabled && isRhythmMediaActive(cfg)) {
             animJob = scope.launch {
                 Aw21024Driver.initDualRing(cfg.brightness)
-                val gain = 0.5f + (cfg.rhythmSensitivity / 100f) * 1.4f
+                val gain = 0.65f + (cfg.rhythmSensitivity / 100f) * 0.7f
                 var tick = 0
                 while (isActive) {
-                    val b = if (hasVis) (bassLevel * gain).coerceIn(0.08f, 1f)
-                            else ((sin(tick * 0.35) + 1.0) / 2.0).toFloat().coerceIn(0.15f, 1f)
-                    val t = if (hasVis) (trebleLevel * gain).coerceIn(0.08f, 1f)
-                            else ((sin(tick * 0.52 + 1.2) + 1.0) / 2.0).toFloat().coerceIn(0.15f, 1f)
-
-                    val hue1 = (tick * 4f + b * 120f) % 360f
-                    val hue2 = (hue1 + 140f + t * 90f) % 360f
+                    if (tick % 15 == 0 && !isRhythmMediaActive(cfg)) {
+                        refreshEngine()
+                        return@launch
+                    }
+                    val b = (((sin(tick * 0.34) + 1.0) * 0.5) * gain).toFloat().coerceIn(0.14f, 1f)
+                    val t = (((sin(tick * 0.53 + 1.1) + 1.0) * 0.5) * gain).toFloat().coerceIn(0.14f, 1f)
+                    val hue1 = (tick * 4.5f + b * 95f) % 360f
+                    val hue2 = (hue1 + 145f + t * 75f) % 360f
                     val cTop = if (cfg.rhythmMultiColor) Color.HSVToColor(floatArrayOf(hue1, 1f, 1f)) else cfg.rhythmColor1
                     val cBot = if (cfg.rhythmMultiColor) Color.HSVToColor(floatArrayOf(hue2, 1f, 1f)) else cfg.rhythmColor2
 
@@ -375,22 +290,23 @@ class BacklightService : Service() {
                             Aw21024Driver.setFourZones(cTop, cTop, cBot, cBot, (cfg.brightness * b).toInt())
                         }
                         RhythmStyle.DUAL_SPECTRUM -> {
-                            val topCol = scaleColor(cTop, t)
-                            val botCol = scaleColor(cBot, b)
-                            Aw21024Driver.setFourZones(topCol, topCol, botCol, botCol, cfg.brightness)
+                            Aw21024Driver.setFourZones(
+                                scaleColor(cTop, t), scaleColor(cTop, t),
+                                scaleColor(cBot, b), scaleColor(cBot, b),
+                                cfg.brightness
+                            )
                         }
                         RhythmStyle.CINEMA_GLOW -> {
                             val smooth = ((b + t) * 0.5f).coerceIn(0.25f, 1f)
                             Aw21024Driver.setFourZones(cTop, cBot, cBot, cTop, (cfg.brightness * smooth).toInt())
                         }
                         RhythmStyle.NEON_BOUNCE -> {
-                            val beat = b > 0.55f
-                            val br = if (beat) cfg.brightness else (cfg.brightness * 0.22f).toInt()
-                            Aw21024Driver.setFourZones(cTop, cBot, cTop, cBot, br)
+                            val beat = b > 0.60f
+                            Aw21024Driver.setFourZones(cTop, cBot, cTop, cBot, if (beat) cfg.brightness else (cfg.brightness * 0.22f).toInt())
                         }
                     }
                     tick++
-                    delay(40)
+                    delay(45)
                 }
             }
             return
@@ -421,12 +337,11 @@ class BacklightService : Service() {
                         when (cfg.chargeStyle) {
                             ChargeStyle.SOLID -> {
                                 Aw21024Driver.setFourZones(baseColor, baseColor, baseColor, baseColor, cfg.brightness)
-                                delay(1000)
+                                delay(1200)
                             }
                             ChargeStyle.BREATHING -> {
                                 val f = ((sin(tick * 0.12 * cfg.speed) + 1.0) / 2.0).toFloat()
-                                val br = (cfg.brightness * (0.15f + 0.85f * f)).toInt()
-                                Aw21024Driver.setFourZones(baseColor, baseColor, baseColor, baseColor, br)
+                                Aw21024Driver.setFourZones(baseColor, baseColor, baseColor, baseColor, (cfg.brightness * (0.15f + 0.85f * f)).toInt())
                                 delay(45)
                             }
                             ChargeStyle.FLOW -> {
@@ -460,15 +375,15 @@ class BacklightService : Service() {
                     when (cfg.mode) {
                         EffectMode.SOLID -> {
                             Aw21024Driver.setFourZones(cfg.t1, cfg.t1, cfg.t1, cfg.t1, cfg.brightness)
-                            delay(800)
+                            delay(1000)
                         }
                         EffectMode.GRADIENT -> {
                             Aw21024Driver.setFourZones(cfg.t1, cfg.t1, cfg.b1, cfg.b1, cfg.brightness)
-                            delay(800)
+                            delay(1000)
                         }
                         EffectMode.FOUR_COLOR -> {
                             Aw21024Driver.setFourZones(cfg.t1, cfg.t2, cfg.b1, cfg.b2, cfg.brightness)
-                            delay(800)
+                            delay(1000)
                         }
                         EffectMode.BREATHING -> {
                             val f = ((sin(tick * 0.12 * spd) + 1.0) / 2.0).toFloat()
@@ -517,8 +432,7 @@ class BacklightService : Service() {
                             val c2 = Color.HSVToColor(floatArrayOf(215f + 35f * w2, 0.18f + 0.42f * w2, 1f))
                             val c3 = Color.HSVToColor(floatArrayOf(260f + 30f * w3, 0.28f + 0.45f * w3, 1f))
                             val c4 = Color.HSVToColor(floatArrayOf(180f + 30f * w2, 0.15f + 0.40f * w3, 1f))
-                            val shimmer = (cfg.brightness * (0.70f + 0.30f * w1)).toInt()
-                            Aw21024Driver.setFourZones(c1, c2, c3, c4, shimmer)
+                            Aw21024Driver.setFourZones(c1, c2, c3, c4, (cfg.brightness * (0.70f + 0.30f * w1)).toInt())
                             delay(55)
                         }
                     }
@@ -528,12 +442,8 @@ class BacklightService : Service() {
             return
         }
 
-        // Idle state: turn off LED and stop service unless Rhythm callback needs to listen
-        if (cfg.rhythmEnabled) {
-            scope.launch { Aw21024Driver.turnOff() }
-        } else {
-            shutdownService()
-        }
+        // Completely idle: turn off LED and unload service immediately (0% background drain)
+        shutdownService()
     }
 
     private fun scaleColor(color: Int, factor: Float): Int {
@@ -546,9 +456,7 @@ class BacklightService : Service() {
     }
 
     override fun onDestroy() {
-        runCatching { unregisterReceiver(systemReceiver) }
-        syncPlaybackCallback(false)
-        releaseVisualizer()
+        runCatching { unregisterReceiver(batteryReceiver) }
         animJob?.cancel()
         scope.cancel()
         Aw21024Driver.turnOff()

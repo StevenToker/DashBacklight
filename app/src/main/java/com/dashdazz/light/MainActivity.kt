@@ -1,17 +1,13 @@
 package com.dashdazz.light
 
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
@@ -39,9 +35,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -91,19 +87,12 @@ class MainActivity : ComponentActivity() {
 }
 
 private val SWATCH_COLORS = listOf(
-    // Glass & Ice Prism
     0xFFE0F7FF.toInt(), 0xFFA5F3FC.toInt(), 0xFF67E8F9.toInt(), 0xFFC4B5FD.toInt(), 0xFFF5D0FE.toInt(),
-    // Electric Blues & Cyans
     0xFF00F0FF.toInt(), 0xFF00C2FF.toInt(), 0xFF007AFF.toInt(), 0xFF2563EB.toInt(), 0xFF4F46E5.toInt(),
-    // Purples & Magentas
     0xFF7B2CFF.toInt(), 0xFF9D34FF.toInt(), 0xFFAF52DE.toInt(), 0xFFD946EF.toInt(), 0xFFFF007F.toInt(),
-    // Reds & Corals
     0xFFFF2D55.toInt(), 0xFFFF3B30.toInt(), 0xFFEF4444.toInt(), 0xFFFB7185.toInt(), 0xFFFF6B35.toInt(),
-    // Ambers, Golds & Yellows
     0xFFFF9500.toInt(), 0xFFF59E0B.toInt(), 0xFFFFCC00.toInt(), 0xFFFDE047.toInt(), 0xFFBEF264.toInt(),
-    // Greens, Mints & Teals
     0xFF84CC16.toInt(), 0xFF34C759.toInt(), 0xFF10B981.toInt(), 0xFF00E5A0.toInt(), 0xFF14B8A6.toInt(),
-    // Pastels & Pure Whites
     0xFF38BDF8.toInt(), 0xFFF472B6.toInt(), 0xFFFDA4AF.toInt(), 0xFFE2E8F0.toInt(), 0xFFFFFFFF.toInt()
 )
 
@@ -146,8 +135,6 @@ private fun LiquidBacklightApp(
     var notifSearch by remember { mutableStateOf("") }
     var showAllNotifApps by remember { mutableStateOf(false) }
 
-    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
-
     val allInstalledApps = remember {
         val pm = ctx.packageManager
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -177,13 +164,13 @@ private fun LiquidBacklightApp(
 
     val dark = cfg.darkGlass
     val textPrimary = if (dark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
-    val textSecondary = if (dark) Color(0xFF94A3B8) else Color(0xFF475569)
+    val textSecondary = if (dark) Color(0xFFA3B3C6) else Color(0xFF475569)
     val accent = if (dark) Color(0xFF38BDF8) else Color(0xFF007AFF)
 
     val inf = rememberInfiniteTransition(label = "bg")
     val orbShift by inf.animateFloat(
         initialValue = 0f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(7000, easing = LinearEasing), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(7500, easing = LinearEasing), RepeatMode.Reverse),
         label = "orb"
     )
 
@@ -193,33 +180,33 @@ private fun LiquidBacklightApp(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // Liquid-Glass Ambient Mesh Background
+        // ColorOS 17 Frosted Liquid Glass Wallpaper Mesh
         Canvas(modifier = Modifier.fillMaxSize()) {
             drawRect(
                 Brush.verticalGradient(
-                    if (dark) listOf(Color(0xFF050814), Color(0xFF0B1124), Color(0xFF070B18))
+                    if (dark) listOf(Color(0xFF080C16), Color(0xFF101726), Color(0xFF0A0F1A))
                     else listOf(Color(0xFFE6F0FF), Color(0xFFF3EEFF), Color(0xFFE8F4F8))
                 )
             )
-            val a1 = if (dark) 0.28f else 0.24f
-            val a2 = if (dark) 0.24f else 0.20f
+            val a1 = if (dark) 0.24f else 0.24f
+            val a2 = if (dark) 0.22f else 0.20f
             drawCircle(
                 brush = Brush.radialGradient(
                     listOf(Color(cfg.t1).copy(alpha = a1), Color.Transparent),
-                    center = Offset(size.width * (0.18f + 0.14f * orbShift), size.height * 0.14f),
+                    center = Offset(size.width * (0.20f + 0.14f * orbShift), size.height * 0.14f),
                     radius = size.width * 0.72f
                 ),
                 radius = size.width * 0.72f,
-                center = Offset(size.width * (0.18f + 0.14f * orbShift), size.height * 0.14f)
+                center = Offset(size.width * (0.20f + 0.14f * orbShift), size.height * 0.14f)
             )
             drawCircle(
                 brush = Brush.radialGradient(
                     listOf(Color(cfg.b1).copy(alpha = a2), Color.Transparent),
-                    center = Offset(size.width * (0.84f - 0.14f * orbShift), size.height * 0.56f),
+                    center = Offset(size.width * (0.82f - 0.14f * orbShift), size.height * 0.56f),
                     radius = size.width * 0.78f
                 ),
                 radius = size.width * 0.78f,
-                center = Offset(size.width * (0.84f - 0.14f * orbShift), size.height * 0.56f)
+                center = Offset(size.width * (0.82f - 0.14f * orbShift), size.height * 0.56f)
             )
         }
 
@@ -253,13 +240,13 @@ private fun LiquidBacklightApp(
                         color = textPrimary
                     )
                 }
-                IconButton(onClick = { onUpdate(cfg.copy(darkGlass = !cfg.darkGlass)) }) {
-                    Icon(
-                        if (dark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                        contentDescription = "Theme",
-                        tint = textPrimary
-                    )
-                }
+                LiquidGlassIconTile(
+                    icon = if (dark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                    active = false,
+                    dark = dark,
+                    activeTint = accent,
+                    size = 44.dp
+                ) { onUpdate(cfg.copy(darkGlass = !cfg.darkGlass)) }
             }
 
             when (tab) {
@@ -281,12 +268,12 @@ private fun LiquidBacklightApp(
                             val active = livePreview || cfg.alwaysOn || cfg.rhythmEnabled
                             Surface(
                                 shape = RoundedCornerShape(50),
-                                color = if (active) Color(0xFF10B981).copy(alpha = 0.2f) else textSecondary.copy(alpha = 0.16f)
+                                color = if (active) Color(0xFF10B981).copy(alpha = 0.22f) else Color.White.copy(alpha = 0.12f)
                             ) {
                                 Text(
                                     if (active) "● Active" else "● Standby",
                                     fontSize = 12.sp,
-                                    color = if (active) Color(0xFF10B981) else textSecondary,
+                                    color = if (active) Color(0xFF34D399) else textSecondary,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.padding(horizontal = 11.dp, vertical = 4.dp)
                                 )
@@ -298,17 +285,21 @@ private fun LiquidBacklightApp(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(134.dp)
-                                .clip(RoundedCornerShape(20.dp))
+                                .clip(RoundedCornerShape(22.dp))
                                 .background(
                                     Brush.horizontalGradient(
                                         listOf(
-                                            Color(cfg.t1).copy(alpha = 0.32f),
+                                            Color(cfg.t1).copy(alpha = 0.30f),
                                             Color(0xFF0A101D),
-                                            Color(cfg.b1).copy(alpha = 0.32f)
+                                            Color(cfg.b1).copy(alpha = 0.30f)
                                         )
                                     )
                                 )
-                                .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(20.dp))
+                                .border(
+                                    1.2.dp,
+                                    Brush.linearGradient(listOf(Color.White.copy(alpha = 0.50f), Color.White.copy(alpha = 0.08f), Color.White.copy(alpha = 0.25f))),
+                                    RoundedCornerShape(22.dp)
+                                )
                         ) {
                             Canvas(modifier = Modifier.fillMaxSize()) {
                                 val cy = size.height * 0.44f
@@ -377,8 +368,8 @@ private fun LiquidBacklightApp(
                         ToggleRow("Backlight Engine", "Master switch for all triggers & ambient light", cfg.engineEnabled, textPrimary, textSecondary) {
                             onUpdate(cfg.copy(engineEnabled = it))
                         }
-                        HorizontalDivider(color = textSecondary.copy(alpha = 0.16f))
-                        ToggleRow("Always-On Ambient", if (cfg.alwaysOn) "Rings glow continuously" else "Lights up only when triggers fire", cfg.alwaysOn, textPrimary, textSecondary) {
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.14f))
+                        ToggleRow("Always-On Ambient", if (cfg.alwaysOn) "Rings glow continuously" else "Zero-idle: wakes only on triggers", cfg.alwaysOn, textPrimary, textSecondary) {
                             onUpdate(cfg.copy(alwaysOn = it))
                         }
                     }
@@ -399,16 +390,21 @@ private fun LiquidBacklightApp(
                     }
                 }
 
-                // TAB 1: TRIGGERS (Expandable Charging, Calls, Notifications + App List)
+                // TAB 1: TRIGGERS (With ColorOS 17 Liquid Glass Circular Icon Tiles)
                 1 -> {
-                    // Charging Light Card
                     GlassCard(dark) {
                         Row(
                             modifier = Modifier.fillMaxWidth().clickable { expandCharging = !expandCharging },
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Rounded.BatteryChargingFull, null, tint = Color(cfg.chargeFullColor), modifier = Modifier.size(24.dp))
-                            Spacer(Modifier.width(10.dp))
+                            LiquidGlassIconTile(
+                                icon = Icons.Rounded.BatteryChargingFull,
+                                active = cfg.chargingTrigger,
+                                dark = dark,
+                                activeTint = Color(cfg.chargeFullColor),
+                                size = 48.dp
+                            ) { expandCharging = !expandCharging }
+                            Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("Charging Light", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = textPrimary)
                                 Text("Tap to customize Low, Mid, Full & Multi-Color", fontSize = 12.sp, color = textSecondary)
@@ -420,7 +416,7 @@ private fun LiquidBacklightApp(
                         }
                         AnimatedVisibility(visible = expandCharging && cfg.chargingTrigger) {
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 6.dp)) {
-                                HorizontalDivider(color = textSecondary.copy(alpha = 0.16f))
+                                HorizontalDivider(color = Color.White.copy(alpha = 0.14f))
                                 Text("Battery Level Colors", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = textSecondary)
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     ColorBadge("Low ≤20%", cfg.chargeLowColor, textPrimary) {
@@ -448,17 +444,22 @@ private fun LiquidBacklightApp(
                         }
                     }
 
-                    // Incoming Calls Card
                     GlassCard(dark) {
                         Row(
                             modifier = Modifier.fillMaxWidth().clickable { expandCalls = !expandCalls },
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Rounded.Call, null, tint = Color(cfg.callColor1), modifier = Modifier.size(24.dp))
-                            Spacer(Modifier.width(10.dp))
+                            LiquidGlassIconTile(
+                                icon = Icons.Rounded.Call,
+                                active = cfg.callTrigger,
+                                dark = dark,
+                                activeTint = Color(cfg.callColor1),
+                                size = 48.dp
+                            ) { expandCalls = !expandCalls }
+                            Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("Incoming Calls", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = textPrimary)
-                                Text("Tap to customize ring colors & call pattern", fontSize = 12.sp, color = textSecondary)
+                                Text("SIM & VoIP call alerts (no call permission needed)", fontSize = 12.sp, color = textSecondary)
                             }
                             Switch(checked = cfg.callTrigger, onCheckedChange = {
                                 onUpdate(cfg.copy(callTrigger = it))
@@ -467,7 +468,7 @@ private fun LiquidBacklightApp(
                         }
                         AnimatedVisibility(visible = expandCalls && cfg.callTrigger) {
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 6.dp)) {
-                                HorizontalDivider(color = textSecondary.copy(alpha = 0.16f))
+                                HorizontalDivider(color = Color.White.copy(alpha = 0.14f))
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                     ColorBadge("Top Ring", cfg.callColor1, textPrimary) {
                                         openColorPicker("Call Top Color", cfg.callColor1) { onUpdate(cfg.copy(callColor1 = it)) }
@@ -493,14 +494,19 @@ private fun LiquidBacklightApp(
                         }
                     }
 
-                    // Notifications Card (with Per-App Selection List)
                     GlassCard(dark) {
                         Row(
                             modifier = Modifier.fillMaxWidth().clickable { expandNotifs = !expandNotifs },
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Rounded.Notifications, null, tint = Color(cfg.notifColor1), modifier = Modifier.size(24.dp))
-                            Spacer(Modifier.width(10.dp))
+                            LiquidGlassIconTile(
+                                icon = Icons.Rounded.Notifications,
+                                active = cfg.notifTrigger,
+                                dark = dark,
+                                activeTint = Color(cfg.notifColor1),
+                                size = 48.dp
+                            ) { expandNotifs = !expandNotifs }
+                            Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("Notifications", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = textPrimary)
                                 Text(
@@ -516,7 +522,7 @@ private fun LiquidBacklightApp(
                         }
                         AnimatedVisibility(visible = expandNotifs && cfg.notifTrigger) {
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 6.dp)) {
-                                HorizontalDivider(color = textSecondary.copy(alpha = 0.16f))
+                                HorizontalDivider(color = Color.White.copy(alpha = 0.14f))
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                     ColorBadge("Top Ring", cfg.notifColor1, textPrimary) {
                                         openColorPicker("Notification Top Color", cfg.notifColor1) { onUpdate(cfg.copy(notifColor1 = it)) }
@@ -550,7 +556,7 @@ private fun LiquidBacklightApp(
                                     }
                                 }
 
-                                HorizontalDivider(color = textSecondary.copy(alpha = 0.16f))
+                                HorizontalDivider(color = Color.White.copy(alpha = 0.14f))
                                 AppSelectorSection(
                                     title = "Notification Apps",
                                     allAppsLabel = "Flash for All Apps",
@@ -574,24 +580,25 @@ private fun LiquidBacklightApp(
                     }
                 }
 
-                // TAB 2: VIDEO & MEDIA RHYTHM (Always-Visible App List + Search)
+                // TAB 2: VIDEO & MEDIA RHYTHM (Mic-Free, Event-Driven)
                 2 -> {
-                    val audioGranted = ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
                     GlassCard(dark) {
-                        ToggleRow(
-                            "Video & Media Rhythm",
-                            "Real-time RGB beat sync for YouTube, Netflix, VLC & music apps",
-                            cfg.rhythmEnabled, textPrimary, textSecondary
-                        ) {
-                            onUpdate(cfg.copy(rhythmEnabled = it))
-                            if (it && !audioGranted) {
-                                permLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            LiquidGlassIconTile(
+                                icon = Icons.Rounded.GraphicEq,
+                                active = cfg.rhythmEnabled,
+                                dark = dark,
+                                activeTint = accent,
+                                size = 48.dp
+                            ) { onUpdate(cfg.copy(rhythmEnabled = !cfg.rhythmEnabled)) }
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Video & Media Rhythm", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = textPrimary)
+                                Text("Mic-free RGB sync for YouTube, Netflix & music apps", fontSize = 12.sp, color = textSecondary)
                             }
-                        }
-                        if (!audioGranted) {
-                            GlassPillButton("Grant Audio Visualizer Access", Icons.Rounded.GraphicEq, true, dark, accent, Modifier.fillMaxWidth()) {
-                                permLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
-                            }
+                            Switch(checked = cfg.rhythmEnabled, onCheckedChange = {
+                                onUpdate(cfg.copy(rhythmEnabled = it))
+                            })
                         }
                     }
 
@@ -607,22 +614,22 @@ private fun LiquidBacklightApp(
                             }
                         }
                         Text(cfg.rhythmStyle.desc, fontSize = 12.sp, color = textSecondary)
-                        HorizontalDivider(color = textSecondary.copy(alpha = 0.16f))
-                        Text("Beat Sensitivity: ${cfg.rhythmSensitivity}%", fontSize = 13.sp, color = textSecondary)
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.14f))
+                        Text("Pulse Intensity: ${cfg.rhythmSensitivity}%", fontSize = 13.sp, color = textSecondary)
                         Slider(
                             value = cfg.rhythmSensitivity.toFloat(),
                             onValueChange = { onUpdate(cfg.copy(rhythmSensitivity = it.toInt())) },
                             valueRange = 20f..100f
                         )
-                        ToggleRow("Dynamic Multi-Color Shift", "Automatically shift hues with video audio", cfg.rhythmMultiColor, textPrimary, textSecondary) {
+                        ToggleRow("Dynamic Multi-Color Shift", "Automatically shift hues during media playback", cfg.rhythmMultiColor, textPrimary, textSecondary) {
                             onUpdate(cfg.copy(rhythmMultiColor = it))
                         }
                         if (!cfg.rhythmMultiColor) {
                             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                ColorBadge("Treble / Top", cfg.rhythmColor1, textPrimary) {
+                                ColorBadge("Top Ring", cfg.rhythmColor1, textPrimary) {
                                     openColorPicker("Rhythm Top Color", cfg.rhythmColor1) { onUpdate(cfg.copy(rhythmColor1 = it)) }
                                 }
-                                ColorBadge("Bass / Bottom", cfg.rhythmColor2, textPrimary) {
+                                ColorBadge("Bottom Ring", cfg.rhythmColor2, textPrimary) {
                                     openColorPicker("Rhythm Bottom Color", cfg.rhythmColor2) { onUpdate(cfg.copy(rhythmColor2 = it)) }
                                 }
                             }
@@ -648,7 +655,7 @@ private fun LiquidBacklightApp(
                             textSecondary = textSecondary,
                             accent = accent
                         )
-                        GlassPillButton("Enable Notif Access (Per-App Sync)", Icons.Rounded.Security, false, dark, accent, Modifier.fillMaxWidth()) {
+                        GlassPillButton("Notification Access (Per-App Sync)", Icons.Rounded.Security, false, dark, accent, Modifier.fillMaxWidth()) {
                             ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                         }
                     }
@@ -663,16 +670,19 @@ private fun LiquidBacklightApp(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
+                                    .clip(RoundedCornerShape(18.dp))
                                     .background(
-                                        if (isSelected) accent.copy(alpha = 0.22f)
-                                        else if (dark) Color.White.copy(alpha = 0.06f)
-                                        else Color.White.copy(alpha = 0.55f)
+                                        if (isSelected) accent.copy(alpha = 0.24f)
+                                        else if (dark) Color.White.copy(alpha = 0.08f)
+                                        else Color.White.copy(alpha = 0.60f)
                                     )
                                     .border(
                                         1.dp,
-                                        if (isSelected) accent.copy(alpha = 0.7f) else Color.White.copy(alpha = if (dark) 0.12f else 0.6f),
-                                        RoundedCornerShape(16.dp)
+                                        Brush.linearGradient(
+                                            if (isSelected) listOf(accent, accent.copy(alpha = 0.4f))
+                                            else listOf(Color.White.copy(alpha = if (dark) 0.35f else 0.9f), Color.White.copy(alpha = 0.08f))
+                                        ),
+                                        RoundedCornerShape(18.dp)
                                     )
                                     .clickable {
                                         onUpdate(cfg.copy(t1 = p.t1, t2 = p.t2, b1 = p.b1, b2 = p.b2, mode = p.mode))
@@ -685,7 +695,7 @@ private fun LiquidBacklightApp(
                                         .size(38.dp)
                                         .clip(CircleShape)
                                         .background(Brush.linearGradient(listOf(Color(p.t1), Color(p.t2), Color(p.b1))))
-                                        .border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape)
+                                        .border(1.2.dp, Color.White.copy(alpha = 0.65f), CircleShape)
                                 )
                                 Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
@@ -702,7 +712,7 @@ private fun LiquidBacklightApp(
                         ToggleRow("Quiet Hours (23:00 – 07:00)", "Automatically pause rear LEDs overnight", cfg.dndEnabled, textPrimary, textSecondary) {
                             onUpdate(cfg.copy(dndEnabled = it))
                         }
-                        HorizontalDivider(color = textSecondary.copy(alpha = 0.16f))
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.14f))
                         Text("Low Battery Auto-Off: ${cfg.lowBatteryCutoff}%", fontSize = 13.sp, color = textSecondary)
                         Slider(
                             value = cfg.lowBatteryCutoff.toFloat(),
@@ -712,7 +722,7 @@ private fun LiquidBacklightApp(
                     }
                 }
 
-                // TAB 4: SETTINGS
+                // TAB 4: SETTINGS (System Core Status — No Mic or Call Permission Prompts)
                 4 -> {
                     val directOk = remember { Aw21024Driver.canWriteDirectly() }
                     GlassCard(dark) {
@@ -720,7 +730,7 @@ private fun LiquidBacklightApp(
                         ToggleRow("Liquid Dark Glass", "Switch between Dark & Light frosted glass", cfg.darkGlass, textPrimary, textSecondary) {
                             onUpdate(cfg.copy(darkGlass = it))
                         }
-                        HorizontalDivider(color = textSecondary.copy(alpha = 0.16f))
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.14f))
                         Text("Animation Speed: ${String.format("%.1fx", cfg.speed)}", fontSize = 13.sp, color = textSecondary)
                         Slider(
                             value = cfg.speed,
@@ -730,50 +740,52 @@ private fun LiquidBacklightApp(
                     }
 
                     GlassCard(dark) {
-                        Text("Permissions & Hardware", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = textPrimary)
-                        Text("Controller: AW21024 Dual-Ring (I2C)", fontSize = 13.sp, color = textSecondary)
+                        Text("ColorOS System Core", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = textPrimary)
+                        Text("Controller: AW21024 Dual-Ring (Zero-Idle)", fontSize = 13.sp, color = textSecondary)
                         Text(
                             if (directOk) "Sysfs Access: Direct Zero-Root OK" else "Sysfs Access: Blocked (Check SELinux / 0666)",
                             fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                            color = if (directOk) Color(0xFF10B981) else Color(0xFFEF4444)
+                            color = if (directOk) Color(0xFF34D399) else Color(0xFFEF4444)
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                            GlassPillButton("Audio & Call", Icons.Rounded.Tune, false, dark, accent, Modifier.weight(1f)) {
-                                permLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.READ_PHONE_STATE))
-                            }
-                            GlassPillButton("Notif Access", Icons.Rounded.Notifications, false, dark, accent, Modifier.weight(1f)) {
-                                ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                            }
+                        GlassPillButton("Notification Listener Access", Icons.Rounded.Notifications, false, dark, accent, Modifier.fillMaxWidth()) {
+                            ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                         }
                     }
                 }
             }
         }
 
-        // Floating 5-Tab Liquid-Glass Pill Dock
-        val dockBg = if (dark) Color(0xCC111827) else Color(0xD9FFFFFF)
-        val dockBorder = if (dark) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.85f)
+        // ColorOS 17 Floating Liquid Glass Pill Dock
+        val dockBrush = if (dark) {
+            Brush.verticalGradient(listOf(Color(0xB8283042), Color(0xCC121722)))
+        } else {
+            Brush.verticalGradient(listOf(Color(0xE6FFFFFF), Color(0xCCEDF3FC)))
+        }
+        val dockRim = Brush.linearGradient(
+            if (dark) listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.28f))
+            else listOf(Color.White, Color.White.copy(alpha = 0.45f), Color.White)
+        )
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
                 .padding(horizontal = 12.dp, vertical = 12.dp)
-                .shadow(16.dp, RoundedCornerShape(50))
+                .shadow(18.dp, RoundedCornerShape(50))
                 .clip(RoundedCornerShape(50))
-                .background(dockBg)
-                .border(1.dp, dockBorder, RoundedCornerShape(50))
+                .background(dockBrush)
+                .border(1.2.dp, dockRim, RoundedCornerShape(50))
                 .padding(horizontal = 10.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            DockItem("Light", Icons.Rounded.AutoAwesome, tab == 0, accent, textSecondary) { tab = 0 }
-            DockItem("Triggers", Icons.Rounded.Bolt, tab == 1, accent, textSecondary) { tab = 1 }
-            DockItem("Rhythm", Icons.Rounded.GraphicEq, tab == 2, accent, textSecondary) { tab = 2 }
-            DockItem("Presets", Icons.Rounded.Palette, tab == 3, accent, textSecondary) { tab = 3 }
-            DockItem("Settings", Icons.Rounded.Settings, tab == 4, accent, textSecondary) { tab = 4 }
+            DockItem("Light", Icons.Rounded.AutoAwesome, tab == 0, dark, accent, textSecondary) { tab = 0 }
+            DockItem("Triggers", Icons.Rounded.Bolt, tab == 1, dark, accent, textSecondary) { tab = 1 }
+            DockItem("Rhythm", Icons.Rounded.GraphicEq, tab == 2, dark, accent, textSecondary) { tab = 2 }
+            DockItem("Presets", Icons.Rounded.Palette, tab == 3, dark, accent, textSecondary) { tab = 3 }
+            DockItem("Settings", Icons.Rounded.Settings, tab == 4, dark, accent, textSecondary) { tab = 4 }
         }
 
-        // Rich Color Picker Dialog (35 Swatches + Full Hue/Sat/Value Sliders)
+        // Rich Color Picker Dialog (35 Swatches + Full HSV Sliders)
         activePicker?.let { (title, current) ->
             val hsv = remember(current) {
                 FloatArray(3).also { AndroidColor.colorToHSV(current, it) }
@@ -793,17 +805,14 @@ private fun LiquidBacklightApp(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         SWATCH_COLORS.chunked(5).forEach { row ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 row.forEach { c ->
                                     Box(
                                         modifier = Modifier
                                             .size(38.dp)
                                             .clip(CircleShape)
                                             .background(Color(c))
-                                            .border(2.dp, if (c == current) accent else Color.White.copy(alpha = 0.4f), CircleShape)
+                                            .border(2.dp, if (c == current) accent else Color.White.copy(alpha = 0.45f), CircleShape)
                                             .clickable {
                                                 onPickResult?.invoke(c)
                                                 activePicker = null
@@ -840,6 +849,43 @@ private fun LiquidBacklightApp(
 }
 
 @Composable
+private fun LiquidGlassIconTile(
+    icon: ImageVector,
+    active: Boolean,
+    dark: Boolean,
+    activeTint: Color,
+    size: Dp = 46.dp,
+    onClick: () -> Unit
+) {
+    val bgBrush = when {
+        active -> Brush.linearGradient(listOf(Color(0xF5FFFFFF), Color(0xDDE8F1FF)))
+        dark -> Brush.linearGradient(listOf(Color(0x52FFFFFF), Color(0x1E94A3B8), Color(0x381E293B)))
+        else -> Brush.linearGradient(listOf(Color(0xCCFFFFFF), Color(0x88E2E8F0)))
+    }
+    val rimBrush = Brush.linearGradient(
+        if (active) listOf(Color.White, Color.White.copy(alpha = 0.65f), Color.White)
+        else listOf(Color.White.copy(alpha = 0.72f), Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.35f))
+    )
+    val iconColor = when {
+        active -> activeTint
+        dark -> Color.White.copy(alpha = 0.92f)
+        else -> Color(0xFF1E293B)
+    }
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(bgBrush)
+            .border(1.2.dp, rimBrush, CircleShape)
+            .clickable(onClick = onClick)
+    ) {
+        Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(size * 0.48f))
+    }
+}
+
+@Composable
 private fun AppSelectorSection(
     title: String,
     allAppsLabel: String,
@@ -858,6 +904,10 @@ private fun AppSelectorSection(
     textSecondary: Color,
     accent: Color
 ) {
+    val installedPkgSet = remember(installedApps) { installedApps.map { it.first }.toSet() }
+    val activeInstalledCount = remember(selectedPackages, installedPkgSet) {
+        selectedPackages.count { installedPkgSet.contains(it) }
+    }
     val sortedFiltered = remember(installedApps, selectedPackages, searchQuery) {
         installedApps
             .filter { (pkg, label) ->
@@ -879,7 +929,7 @@ private fun AppSelectorSection(
 
     Text(
         text = if (allApps) "Mode: All installed apps (${installedApps.size} available)"
-        else "Mode: Custom (${selectedPackages.size} selected)",
+        else "Mode: Custom ($activeInstalledCount selected)",
         fontSize = 12.sp,
         color = accent,
         fontWeight = FontWeight.SemiBold
@@ -891,7 +941,7 @@ private fun AppSelectorSection(
         placeholder = { Text("Search installed apps...", fontSize = 13.sp) },
         leadingIcon = { Icon(Icons.Rounded.Search, null, modifier = Modifier.size(18.dp)) },
         singleLine = true,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth()
     )
 
@@ -903,8 +953,7 @@ private fun AppSelectorSection(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
                 .clickable {
-                    val base = if (allApps) selectedPackages else selectedPackages
-                    val next = if (!allApps && checked) base - pkg else base + pkg
+                    val next = if (!allApps && checked) selectedPackages - pkg else selectedPackages + pkg
                     onPackagesChange(next)
                 }
                 .padding(vertical = 3.dp, horizontal = 4.dp),
@@ -917,11 +966,7 @@ private fun AppSelectorSection(
             Checkbox(
                 checked = checked,
                 onCheckedChange = { isChecked ->
-                    val next = if (allApps) {
-                        if (isChecked) selectedPackages + pkg else selectedPackages - pkg
-                    } else {
-                        if (isChecked) selectedPackages + pkg else selectedPackages - pkg
-                    }
+                    val next = if (isChecked) selectedPackages + pkg else selectedPackages - pkg
                     onPackagesChange(next)
                 }
             )
@@ -929,10 +974,7 @@ private fun AppSelectorSection(
     }
 
     if (searchQuery.isBlank() && sortedFiltered.size > 8) {
-        TextButton(
-            onClick = onToggleShowAll,
-            modifier = Modifier.fillMaxWidth()
-        ) {
+        TextButton(onClick = onToggleShowAll, modifier = Modifier.fillMaxWidth()) {
             Text(
                 if (showAll) "Show Fewer Apps" else "Show All ${sortedFiltered.size} Installed Apps",
                 color = accent,
@@ -945,21 +987,21 @@ private fun AppSelectorSection(
 @Composable
 private fun GlassCard(dark: Boolean, content: @Composable ColumnScope.() -> Unit) {
     val bgBrush = if (dark) {
-        Brush.linearGradient(listOf(Color(0x99162036), Color(0x730F172A)))
+        Brush.linearGradient(listOf(Color(0x523B465E), Color(0x401A2233), Color(0x4D111827)))
     } else {
-        Brush.linearGradient(listOf(Color(0xCCFFFFFF), Color(0x99F8FAFC)))
+        Brush.linearGradient(listOf(Color(0xD9FFFFFF), Color(0xA6F1F5F9)))
     }
     val borderBrush = if (dark) {
-        Brush.linearGradient(listOf(Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.05f)))
+        Brush.linearGradient(listOf(Color.White.copy(alpha = 0.48f), Color.White.copy(alpha = 0.08f), Color.White.copy(alpha = 0.24f)))
     } else {
-        Brush.linearGradient(listOf(Color.White.copy(alpha = 0.92f), Color.White.copy(alpha = 0.35f)))
+        Brush.linearGradient(listOf(Color.White, Color.White.copy(alpha = 0.35f), Color.White.copy(alpha = 0.85f)))
     }
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(26.dp))
+            .clip(RoundedCornerShape(28.dp))
             .background(bgBrush)
-            .border(1.dp, borderBrush, RoundedCornerShape(26.dp))
+            .border(1.2.dp, borderBrush, RoundedCornerShape(28.dp))
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         content = content
@@ -971,18 +1013,25 @@ private fun GlassPillButton(
     label: String, icon: ImageVector, active: Boolean, dark: Boolean, accent: Color,
     modifier: Modifier = Modifier, onClick: () -> Unit
 ) {
-    val bg = when {
-        active -> accent
-        dark -> Color.White.copy(alpha = 0.11f)
-        else -> Color.Black.copy(alpha = 0.06f)
+    val bgBrush = when {
+        active -> Brush.linearGradient(listOf(Color(0xF5FFFFFF), Color(0xDDE6F2FF)))
+        dark -> Brush.linearGradient(listOf(Color(0x38FFFFFF), Color(0x18FFFFFF)))
+        else -> Brush.linearGradient(listOf(Color(0xCCFFFFFF), Color(0x99E2E8F0)))
     }
-    val fg = if (active) Color.White else if (dark) Color.White else Color(0xFF0F172A)
+    val rimBrush = Brush.linearGradient(
+        listOf(Color.White.copy(alpha = if (dark) 0.50f else 0.90f), Color.White.copy(alpha = 0.12f))
+    )
+    val fg = when {
+        active -> accent
+        dark -> Color.White
+        else -> Color(0xFF0F172A)
+    }
     Row(
         modifier = modifier
             .height(44.dp)
             .clip(RoundedCornerShape(50))
-            .background(bg)
-            .border(1.dp, Color.White.copy(alpha = if (dark) 0.16f else 0.55f), RoundedCornerShape(50))
+            .background(bgBrush)
+            .border(1.dp, rimBrush, RoundedCornerShape(50))
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.Center,
@@ -998,23 +1047,28 @@ private fun GlassPillButton(
 private fun SelectableChip(label: String, selected: Boolean, dark: Boolean, accent: Color, modifier: Modifier, onClick: () -> Unit) {
     val bg by animateColorAsState(
         targetValue = when {
-            selected -> accent
-            dark -> Color.White.copy(alpha = 0.08f)
-            else -> Color.Black.copy(alpha = 0.05f)
+            selected -> Color(0xF2FFFFFF)
+            dark -> Color.White.copy(alpha = 0.10f)
+            else -> Color.White.copy(alpha = 0.65f)
         }, label = "chip"
     )
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .height(40.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(bg)
+            .border(
+                1.dp,
+                if (selected) Color.White else Color.White.copy(alpha = if (dark) 0.24f else 0.70f),
+                RoundedCornerShape(16.dp)
+            )
             .clickable(onClick = onClick)
             .padding(horizontal = 4.dp)
     ) {
         Text(
             label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-            color = if (selected) Color.White else if (dark) Color(0xFFE2E8F0) else Color(0xFF1E293B),
+            color = if (selected) accent else if (dark) Color(0xFFF1F5F9) else Color(0xFF1E293B),
             maxLines = 1
         )
     }
@@ -1026,7 +1080,7 @@ private fun ColorDot(label: String, colorInt: Int, textColor: Color, onClick: ()
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onClick).padding(2.dp)
     ) {
-        Box(modifier = Modifier.size(16.dp).clip(CircleShape).background(Color(colorInt)).border(1.dp, Color.White.copy(alpha = 0.5f), CircleShape))
+        Box(modifier = Modifier.size(16.dp).clip(CircleShape).background(Color(colorInt)).border(1.dp, Color.White.copy(alpha = 0.65f), CircleShape))
         Spacer(Modifier.width(4.dp))
         Text(label, fontSize = 12.sp, color = textColor, fontWeight = FontWeight.SemiBold)
     }
@@ -1043,7 +1097,7 @@ private fun ColorBadge(label: String, colorInt: Int, textColor: Color, onClick: 
                 .size(34.dp)
                 .clip(CircleShape)
                 .background(Color(colorInt))
-                .border(2.dp, Color.White.copy(alpha = 0.7f), CircleShape)
+                .border(1.5.dp, Color.White.copy(alpha = 0.8f), CircleShape)
         )
         Spacer(Modifier.height(4.dp))
         Text(label, fontSize = 11.sp, color = textColor, fontWeight = FontWeight.Medium)
@@ -1062,9 +1116,12 @@ private fun ToggleRow(title: String, subtitle: String, checked: Boolean, primary
 }
 
 @Composable
-private fun DockItem(label: String, icon: ImageVector, selected: Boolean, accent: Color, inactive: Color, onClick: () -> Unit) {
-    val bg = if (selected) accent.copy(alpha = 0.18f) else Color.Transparent
-    val tint = if (selected) accent else inactive
+private fun DockItem(label: String, icon: ImageVector, selected: Boolean, dark: Boolean, accent: Color, inactive: Color, onClick: () -> Unit) {
+    val bg = when {
+        selected -> Color(0xEBFFFFFF)
+        else -> Color.Transparent
+    }
+    val tint = if (selected) accent else if (dark) Color.White.copy(alpha = 0.78f) else inactive
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier

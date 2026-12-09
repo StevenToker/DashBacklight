@@ -5,9 +5,6 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
-    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 
     <application
@@ -18,7 +15,7 @@
         android:supportsRtl="true"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
 
-        <!-- System-only entry: hidden from App Drawer, opened from Settings -->
+        <!-- System Settings entry only (hidden from App Drawer) -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -41,14 +38,14 @@
         <service
             android:name=".BacklightNotificationListener"
             android:exported="true"
-            android:label="Dash Backlight Notifications"
+            android:label="Dash Backlight Core"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
 
-        <!-- Event-driven wakeups: charger, calls, and boot -->
+        <!-- Wake strictly on charger connect/disconnect or boot (if Always-On is enabled) -->
         <receiver
             android:name=".BootReceiver"
             android:exported="true">
@@ -57,7 +54,6 @@
                 <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
                 <action android:name="android.intent.action.ACTION_POWER_CONNECTED" />
                 <action android:name="android.intent.action.ACTION_POWER_DISCONNECTED" />
-                <action android:name="android.intent.action.PHONE_STATE" />
             </intent-filter>
         </receiver>
     </application>
