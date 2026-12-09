@@ -563,7 +563,6 @@ private fun LiquidBacklightApp(
                             }
                         }
                     }
-                }
 
                     // Synced Video & Music Apps Card
                     val installedApps = remember {
@@ -632,6 +631,7 @@ private fun LiquidBacklightApp(
                             }
                         }
                     }
+                }
 
                 // TAB 3: PRESETS & SCHEDULE
                 3 -> {
