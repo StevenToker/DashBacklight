@@ -65,15 +65,10 @@ class MainActivity : ComponentActivity() {
                     onUpdate = { newCfg ->
                         cfg = newCfg
                         BacklightPrefs.save(this, newCfg)
-                        startForegroundService(Intent(this, BacklightService::class.java).apply {
-                            action = BacklightService.ACTION_APPLY
-                        })
+                        BacklightService.dispatch(this, BacklightService.ACTION_APPLY)
                     },
                     onAction = { action, extra ->
-                        startForegroundService(Intent(this, BacklightService::class.java).apply {
-                            this.action = action
-                            if (extra != null) putExtra("active", extra)
-                        })
+                        BacklightService.dispatch(this, action, extra)
                     }
                 )
             }

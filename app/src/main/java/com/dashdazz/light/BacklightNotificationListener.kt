@@ -1,6 +1,5 @@
 package com.dashdazz.light
 
-import android.content.Intent
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 
@@ -11,10 +10,6 @@ class BacklightNotificationListener : NotificationListenerService() {
         val cfg = BacklightPrefs.load(this)
         if (!cfg.engineEnabled || !cfg.notifTrigger) return
         if (!cfg.notifAllApps && !cfg.notifPackages.contains(sbn.packageName)) return
-        runCatching {
-            startForegroundService(Intent(this, BacklightService::class.java).apply {
-                action = BacklightService.ACTION_NOTIF_FLASH
-            })
-        }
+        BacklightService.dispatch(this, BacklightService.ACTION_NOTIF_FLASH)
     }
 }
